@@ -98,19 +98,29 @@
         </div>
         <button class="icon-btn" id="closeJournal" aria-label="Close journal"></button>
       </header>
-      <div class="add-note">
-        <textarea id="noteInput" rows="4" placeholder="Add a journal entry — paste agent convos, snippets, decisions, next steps…&#10;Line breaks are kept."></textarea>
-        <div class="add-note-foot">
-          <span class="hint mono">Stamped with date &amp; time automatically</span>
-          <button class="btn btn-primary" id="addNoteBtn">Add entry</button>
+      <nav class="drawer-tabs" id="drawerTabs">
+        <button type="button" class="drawer-tab active" data-tab="journal">Journal · <b id="tabJournalCount">0</b></button>
+        <button type="button" class="drawer-tab" data-tab="logins">Logins · <b id="tabLoginsCount">0</b></button>
+      </nav>
+      <div class="drawer-pane" id="journalPane">
+        <div class="add-note">
+          <textarea id="noteInput" rows="4" placeholder="Add a journal entry — paste agent convos, snippets, decisions, next steps…&#10;Line breaks are kept."></textarea>
+          <div class="add-note-foot">
+            <span class="hint mono">Stamped with date &amp; time automatically</span>
+            <button class="btn btn-primary" id="addNoteBtn">Add entry</button>
+          </div>
         </div>
+        <div class="notes" id="notesList"></div>
       </div>
-      <div class="notes" id="notesList"></div>
+      <div class="drawer-pane hidden" id="loginsPane">
+        <div id="loginsContent"></div>
+      </div>
     </aside>
   </div>
 
   <div id="toast" class="mono" role="status"></div>
 
+  <script src="/static/vault.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

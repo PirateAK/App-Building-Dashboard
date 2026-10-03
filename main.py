@@ -84,6 +84,11 @@ class Project(Base):
         order_by="Note.created_at.desc(), Note.id.desc()",
     )
 
+    logins: Mapped[list["Login"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+
 
 class Note(Base):
     __tablename__ = "notes"
@@ -103,6 +108,38 @@ class Note(Base):
     project: Mapped[Project] = relationship(back_populates="notes")
 
 
+class Login(Base):
+    """Encrypted credential entry. `ciphertext` is an opaque AES-GCM blob produced
+    in the browser with a passphrase-derived key; the server never sees plaintext."""
+
+    __tablename__ = "logins"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE")
+    )
+    ciphertext: Mapped[str] = mapped_column(Text)
+    iv: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    project: Mapped[Project] = relationship(back_populates="logins")
+
+
+class Vault(Base):
+    """Singleton row (id=1) holding the PBKDF2 salt + optional passphrase hint."""
+
+    __tablename__ = "vault"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    salt: Mapped[str] = mapped_column(String(64))
+    hint: Mapped[str] = mapped_column(Text, default="")
+
+
 # --- Pydantic schemas -------------------------------------------------------
 
 
@@ -116,6 +153,16 @@ class ProjectIn(BaseModel):
 
 class NoteIn(BaseModel):
     body: str = Field(min_length=1)
+
+
+class VaultIn(BaseModel):
+    salt: str = Field(min_length=1, max_length=64)
+    hint: str = ""
+
+
+class LoginIn(BaseModel):
+    ciphertext: str = Field(min_length=1)
+    iv: str = Field(min_length=1, max_length=32)
 
 
 # --- Helpers ----------------------------------------------------------------
@@ -150,6 +197,17 @@ def note_dict(note: Note) -> dict:
     }
 
 
+def login_dict(login: Login) -> dict:
+    return {
+        "id": login.id,
+        "project_id": login.project_id,
+        "ciphertext": login.ciphertext,
+        "iv": login.iv,
+        "created_at": iso(login.created_at),
+        "updated_at": iso(login.updated_at),
+    }
+
+
 def project_dict(project: Project) -> dict:
     epoch = datetime.min.replace(tzinfo=timezone.utc)
     notes = sorted(
@@ -168,6 +226,7 @@ def project_dict(project: Project) -> dict:
         "created_at": iso(project.created_at),
         "last_note_at": iso(last_note_at),
         "note_count": len(notes),
+        "login_count": len(project.logins),
         "notes": [note_dict(n) for n in notes],
     }
 
@@ -301,6 +360,81 @@ def create_app(static_dir: str) -> FastAPI:
             if not note:
                 raise HTTPException(404, "Note not found")
             session.delete(note)
+            session.commit()
+
+    # --- Encrypted logins vault (server stores opaque blobs only) -------------
+
+    @app.get("/api/vault")
+    def get_vault():
+        with Session() as session:
+            v = session.get(Vault, 1)
+            return {"salt": v.salt if v else None, "hint": (v.hint if v else "") or ""}
+
+    @app.put("/api/vault")
+    def set_vault(data: VaultIn):
+        with Session() as session:
+            v = session.get(Vault, 1)
+            if not v:
+                v = Vault(id=1, salt=data.salt, hint=data.hint)
+                session.add(v)
+            else:
+                v.salt = data.salt
+                v.hint = data.hint
+            session.commit()
+            return {"salt": v.salt, "hint": v.hint}
+
+    @app.get("/api/logins")
+    def list_all_logins():
+        """All encrypted entries (used for passphrase change / re-encryption)."""
+        with Session() as session:
+            rows = session.scalars(select(Login)).all()
+            return [login_dict(l) for l in rows]
+
+    @app.get("/api/projects/{project_id}/logins")
+    def list_logins(project_id: int):
+        with Session() as session:
+            if not session.get(Project, project_id):
+                raise HTTPException(404, "Project not found")
+            epoch = datetime.min.replace(tzinfo=timezone.utc)
+            rows = session.scalars(
+                select(Login).where(Login.project_id == project_id)
+            ).all()
+            rows.sort(
+                key=lambda l: (as_utc(l.created_at) or epoch, l.id), reverse=True
+            )
+            return [login_dict(l) for l in rows]
+
+    @app.post("/api/projects/{project_id}/logins", status_code=201)
+    def create_login(project_id: int, data: LoginIn):
+        with Session() as session:
+            if not session.get(Project, project_id):
+                raise HTTPException(404, "Project not found")
+            login = Login(project_id=project_id, ciphertext=data.ciphertext, iv=data.iv)
+            session.add(login)
+            session.commit()
+            session.refresh(login)
+            return login_dict(login)
+
+    @app.put("/api/logins/{login_id}")
+    def update_login(login_id: int, data: LoginIn):
+        with Session() as session:
+            login = session.get(Login, login_id)
+            if not login:
+                raise HTTPException(404, "Login not found")
+            login.ciphertext = data.ciphertext
+            login.iv = data.iv
+            login.updated_at = datetime.now(timezone.utc)
+            session.commit()
+            session.refresh(login)
+            return login_dict(login)
+
+    @app.delete("/api/logins/{login_id}", status_code=204)
+    def delete_login(login_id: int):
+        with Session() as session:
+            login = session.get(Login, login_id)
+            if not login:
+                raise HTTPException(404, "Login not found")
+            session.delete(login)
             session.commit()
 
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
