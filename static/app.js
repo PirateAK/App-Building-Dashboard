@@ -13,11 +13,9 @@ const state = {
   sort: "updated",
   journalId: null,
   drawerTab: "journal",
-  vaultMeta: null, // { salt, hint } from server
 };
 
-const vault = { key: null }; // derived CryptoKey — never persisted outside sessionStorage
-let currentEntries = {}; // login id -> decrypted {title, username, secret, url}
+let currentEntries = []; // parsed login entries shown in the Logins tab
 
 /* ---------- icons ---------- */
 const ICONS = {
@@ -31,10 +29,6 @@ const ICONS = {
     '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>',
   arrow:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
-  lock:
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
-  key:
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 10-10M17 6l3 3M14 9l2 2"/></svg>',
   copy:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   eye:
@@ -202,7 +196,10 @@ function renderGrid() {
         (p.note_count
           ? `<b>${p.note_count} entr${p.note_count === 1 ? "y" : "ies"}</b> · last ${relTime(p.last_note_at)}`
           : `no entries yet · added ${relTime(p.created_at)}`) +
-        (p.login_count ? ` · ${p.login_count} login${p.login_count === 1 ? "" : "s"}` : "");
+        (() => {
+          const n = parseLogins(p.logins_text).length;
+          return n ? ` · ${n} login${n === 1 ? "" : "s"}` : "";
+        })();
       return `
       <article class="card" data-id="${p.id}" style="--i:${i}">
         <div class="card-top">
@@ -238,6 +235,7 @@ function openProjectModal(id = null) {
   $("#fStatus").value = p ? p.status : "Idea";
   $("#fGithub").value = p ? p.github_url : "";
   $("#fPreview").value = p ? p.preview_url : "";
+  $("#fLogins").value = p ? p.logins_text || "" : "";
   $("#projectOverlay").classList.remove("hidden");
   setTimeout(() => $("#fName").focus(), 60);
 }
@@ -255,6 +253,7 @@ async function saveProject(e) {
     status: $("#fStatus").value,
     github_url: normalizeUrlClient($("#fGithub").value),
     preview_url: normalizeUrlClient($("#fPreview").value),
+    logins_text: $("#fLogins").value.trim(),
   };
   if (!payload.name) { toast("Project needs a name"); return; }
   try {
@@ -404,7 +403,18 @@ async function saveNoteEdit(noteId, noteEl) {
   }
 }
 
-/* ---------- logins vault (client-side encrypted) ---------- */
+/* ---------- logins tab (plain text, edited in the project window) ---------- */
+
+function parseLogins(text) {
+  const out = [];
+  for (const raw of (text || "").split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(/^([^:=]{1,80}?)\s*[:=]\s*(.+)$/);
+    out.push(m ? { label: m[1], value: m[2] } : { label: "Login", value: line });
+  }
+  return out;
+}
 
 function setDrawerTab(tab) {
   state.drawerTab = tab;
@@ -417,8 +427,9 @@ function setDrawerTab(tab) {
 }
 
 function renderDrawerCounts(p) {
+  const loginCount = parseLogins(p.logins_text).length;
   $("#tabJournalCount").textContent = p.note_count;
-  $("#tabLoginsCount").textContent = p.login_count ?? 0;
+  $("#tabLoginsCount").textContent = loginCount;
 }
 
 async function copyText(text, label) {
@@ -442,268 +453,57 @@ async function copyText(text, label) {
   }
 }
 
-async function ensureVaultMeta() {
-  if (!state.vaultMeta) state.vaultMeta = await api("/api/vault");
-  return state.vaultMeta;
-}
-
-async function deriveAndVerify(passphrase, meta) {
-  const key = await VaultCrypto.deriveKey(passphrase, meta.salt);
-  const all = await api("/api/logins");
-  if (all.length) {
-    // Throws if the passphrase is wrong (AES-GCM auth failure).
-    await VaultCrypto.decryptJSON(key, all[0].ciphertext, all[0].iv);
-  }
-  return key;
-}
-
-async function trySilentUnlock() {
-  if (vault.key) return;
-  const saved = sessionStorage.getItem("abd_vault_pass");
-  if (!saved) return;
-  const meta = await ensureVaultMeta();
-  if (!meta.salt) return;
-  try {
-    vault.key = await deriveAndVerify(saved, meta);
-  } catch {
-    sessionStorage.removeItem("abd_vault_pass");
-  }
-}
-
-function unlockHTML(meta) {
-  return `
-  <div class="vault-lock">
-    <span class="glyph">${ICONS.lock}</span>
-    <h3>Logins are locked</h3>
-    <p class="sub">Enter your master passphrase to see saved logins.</p>
-    ${meta.hint ? `<p class="vault-hint">Hint: ${esc(meta.hint)}</p>` : ""}
-    <form id="vaultUnlockForm">
-      <input type="password" id="vaultPass" placeholder="Master passphrase" autocomplete="off" required>
-      <button type="submit" class="btn btn-primary">Unlock</button>
-    </form>
-    <p class="vault-warn">Your passphrase is used <b>only inside your browser</b> — it is never sent to the server.</p>
-  </div>`;
-}
-
-function createHTML() {
-  return `
-  <div class="vault-lock">
-    <span class="glyph">${ICONS.key}</span>
-    <h3>Create master passphrase</h3>
-    <p class="sub">One passphrase protects every saved login, on all projects.</p>
-    <form id="vaultCreateForm">
-      <input type="password" id="vaultNewPass" placeholder="New passphrase (min 8 characters)" autocomplete="new-password" required minlength="8">
-      <input type="password" id="vaultNewPass2" placeholder="Repeat passphrase" autocomplete="new-password" required>
-      <input type="text" id="vaultHint" placeholder="Hint to help you remember (optional)" maxlength="200" autocomplete="off">
-      <button type="submit" class="btn btn-primary">Create passphrase</button>
-    </form>
-    <p class="vault-warn"><b>Important:</b> if you ever forget this passphrase, saved logins cannot be recovered. Write the hint, or keep the passphrase somewhere safe.</p>
-  </div>`;
-}
-
-function unlockedHTML(entries) {
-  const rows = entries.length
-    ? entries
-        .map((e) => {
-          const d = e.data || {};
-          return `
-    <div class="login-item" data-id="${e.id}">
-      <div class="login-head">
-        <h4 class="login-title">${esc(d.title) || "Untitled login"}</h4>
-        <span class="login-actions">
-          <button class="icon-btn small" data-laction="edit" title="Edit login" aria-label="Edit login">${ICONS.pencil}</button>
-          <button class="icon-btn small danger" data-laction="delete" title="Delete login" aria-label="Delete login">${ICONS.trash}</button>
-        </span>
-      </div>
-      ${d.username ? `
-      <div class="login-row">
-        <span class="login-label">User</span>
-        <span class="login-value">${esc(d.username)}</span>
-        <button class="copy-btn" data-laction="copy" data-field="username" title="Copy username" aria-label="Copy username">${ICONS.copy}</button>
-      </div>` : ""}
-      ${d.secret ? `
-      <div class="login-row">
-        <span class="login-label">Secret</span>
-        <span class="login-value login-secret" data-secret="${esc(d.secret)}">••••••••••••</span>
-        <button class="copy-btn" data-laction="reveal" title="Show / hide secret" aria-label="Show or hide secret">${ICONS.eye}</button>
-        <button class="copy-btn" data-laction="copy" data-field="secret" title="Copy secret" aria-label="Copy secret">${ICONS.copy}</button>
-      </div>` : ""}
-      ${safeHref(d.url) ? `
-      <div class="login-row">
-        <span class="login-label">URL</span>
-        <a class="login-link login-value" href="${esc(safeHref(d.url))}" target="_blank" rel="noopener">${esc(d.url)}</a>
-      </div>` : ""}
-      <div class="login-row"><span class="login-label">Saved</span><span>${fullStamp(e.created_at)}${e.updated_at ? " · edited" : ""}</span></div>
-    </div>`;
-        })
-        .join("")
-    : `<div class="login-empty">No logins saved for this project yet</div>`;
-
-  return `
-  <div class="vault-bar mono">
-    <span class="vault-dot"></span> Unlocked
-    <span class="spacer"></span>
-    <button type="button" class="btn btn-ghost" data-laction="lock">${ICONS.lock} Lock</button>
-  </div>
-  <details class="vault-change">
-    <summary>Change passphrase</summary>
-    <form id="vaultChangeForm">
-      <input type="password" id="vaultCurPass" placeholder="Current passphrase" autocomplete="off" required>
-      <input type="password" id="vaultNewPass" placeholder="New passphrase (min 8 characters)" autocomplete="new-password" required minlength="8">
-      <input type="password" id="vaultNewPass2" placeholder="Repeat new passphrase" autocomplete="new-password" required>
-      <button type="submit" class="btn btn-ghost">Update passphrase</button>
-    </form>
-  </details>
-  <form class="login-form" id="loginAddForm">
-    <input id="loginTitle" placeholder="Title — e.g. Stripe dashboard, admin login" maxlength="200" required>
-    <div class="row2">
-      <input id="loginUsername" placeholder="Username / email (optional)" autocomplete="off">
-      <input id="loginUrl" inputmode="url" placeholder="URL (optional)">
-    </div>
-    <input type="password" id="loginSecret" placeholder="Password / token / key" autocomplete="new-password" required>
-    <button type="submit" class="btn btn-primary">Save login (encrypted)</button>
-  </form>
-  <div class="login-list">${rows}</div>`;
-}
-
-async function renderLoginsPane() {
+function renderLoginsPane() {
   const pane = $("#loginsContent");
-  let meta;
-  try {
-    meta = await ensureVaultMeta();
-  } catch {
-    pane.innerHTML = `<div class="login-empty">Could not reach the server</div>`;
+  const p = state.projects.find((x) => x.id === state.journalId);
+  if (!p) { pane.innerHTML = ""; return; }
+
+  const entries = parseLogins(p.logins_text);
+  currentEntries = entries;
+
+  if (!entries.length) {
+    pane.innerHTML = `
+      <div class="login-empty">No logins saved for this project yet</div>
+      <div class="login-foot-actions">
+        <button type="button" class="btn btn-ghost" data-laction="openEdit">${ICONS.pencil} Add in project window</button>
+      </div>`;
     return;
   }
 
-  await trySilentUnlock();
-
-  if (!vault.key) {
-    pane.innerHTML = meta.salt ? unlockHTML(meta) : createHTML();
-    return;
-  }
-
-  let rows = [];
-  try {
-    rows = await api(`/api/projects/${state.journalId}/logins`);
-  } catch (err) {
-    pane.innerHTML = `<div class="login-empty">${esc(err.message)}</div>`;
-    return;
-  }
-
-  currentEntries = {};
-  const decrypted = [];
-  for (const e of rows) {
-    try {
-      const data = await VaultCrypto.decryptJSON(vault.key, e.ciphertext, e.iv);
-      currentEntries[e.id] = data;
-      decrypted.push({ ...e, data });
-    } catch {
-      decrypted.push({ ...e, data: { title: "⚠ Could not decrypt this entry" } });
-    }
-  }
-  pane.innerHTML = unlockedHTML(decrypted);
+  pane.innerHTML =
+    entries
+      .map(
+        (e, i) => `
+    <div class="login-item" data-idx="${i}">
+      <div class="login-head">
+        <h4 class="login-title">${esc(e.label)}</h4>
+      </div>
+      <div class="login-row">
+        <span class="login-value login-secret" data-secret="${esc(e.value)}">••••••••••••</span>
+        <button class="copy-btn" data-laction="reveal" title="Show / hide" aria-label="Show or hide">${ICONS.eye}</button>
+        <button class="copy-btn" data-laction="copy" title="Copy value" aria-label="Copy value">${ICONS.copy}</button>
+      </div>
+    </div>`
+      )
+      .join("") +
+    `<div class="login-foot mono">Edit these in the project window — ✎ on the card</div>`;
 }
 
-async function handleLoginsSubmit(e) {
-  e.preventDefault();
-  const form = e.target;
-  try {
-    if (form.id === "vaultCreateForm") {
-      const pass = $("#vaultNewPass").value;
-      const hint = $("#vaultHint").value.trim();
-      if (pass.length < 8) { toast("Use at least 8 characters"); return; }
-      if (pass !== $("#vaultNewPass2").value) { toast("Passphrases do not match"); return; }
-      const salt = VaultCrypto.newSaltB64();
-      await api("/api/vault", { method: "PUT", body: JSON.stringify({ salt, hint }) });
-      state.vaultMeta = { salt, hint };
-      vault.key = await VaultCrypto.deriveKey(pass, salt);
-      sessionStorage.setItem("abd_vault_pass", pass);
-      toast("Passphrase created — vault unlocked");
-      renderLoginsPane();
-    } else if (form.id === "vaultUnlockForm") {
-      vault.key = await deriveAndVerify($("#vaultPass").value, state.vaultMeta);
-      sessionStorage.setItem("abd_vault_pass", $("#vaultPass").value);
-      toast("Vault unlocked");
-      renderLoginsPane();
-    } else if (form.id === "loginAddForm") {
-      if (state.journalId === null) return;
-      const data = {
-        title: $("#loginTitle").value.trim(),
-        username: $("#loginUsername").value.trim(),
-        secret: $("#loginSecret").value,
-        url: normalizeUrlClient($("#loginUrl").value),
-      };
-      if (!data.title && !data.secret) { toast("Add a title and the secret"); return; }
-      const blob = await VaultCrypto.encryptJSON(vault.key, data);
-      await api(`/api/projects/${state.journalId}/logins`, {
-        method: "POST",
-        body: JSON.stringify(blob),
-      });
-      toast("Login saved (encrypted)");
-      await refresh();
-    } else if (form.id === "loginEditForm") {
-      const id = Number(form.dataset.id);
-      const data = {
-        title: $("#editTitle").value.trim(),
-        username: $("#editUsername").value.trim(),
-        secret: $("#editSecret").value,
-        url: normalizeUrlClient($("#editUrl").value),
-      };
-      const blob = await VaultCrypto.encryptJSON(vault.key, data);
-      await api(`/api/logins/${id}`, { method: "PUT", body: JSON.stringify(blob) });
-      toast("Login updated");
-      await refresh();
-    } else if (form.id === "vaultChangeForm") {
-      const cur = $("#vaultCurPass").value;
-      const next = $("#vaultNewPass").value;
-      if (next.length < 8) { toast("New passphrase: min 8 characters"); return; }
-      if (next !== $("#vaultNewPass2").value) { toast("New passphrases do not match"); return; }
-      const oldKey = await VaultCrypto.deriveKey(cur, state.vaultMeta.salt);
-      const all = await api("/api/logins");
-      const plaintexts = [];
-      for (const l of all) {
-        // Throws if the current passphrase is wrong.
-        plaintexts.push(await VaultCrypto.decryptJSON(oldKey, l.ciphertext, l.iv));
-      }
-      const salt = VaultCrypto.newSaltB64();
-      const newKey = await VaultCrypto.deriveKey(next, salt);
-      for (let i = 0; i < all.length; i++) {
-        const blob = await VaultCrypto.encryptJSON(newKey, plaintexts[i]);
-        await api(`/api/logins/${all[i].id}`, { method: "PUT", body: JSON.stringify(blob) });
-      }
-      const hint = state.vaultMeta.hint || "";
-      await api("/api/vault", { method: "PUT", body: JSON.stringify({ salt, hint }) });
-      state.vaultMeta = { salt, hint };
-      vault.key = newKey;
-      sessionStorage.setItem("abd_vault_pass", next);
-      toast("Passphrase changed — all logins re-encrypted");
-      renderLoginsPane();
-    }
-  } catch {
-    if (form.id === "vaultUnlockForm" || form.id === "vaultChangeForm") {
-      toast("Wrong passphrase");
-    } else {
-      toast("Something went wrong — try again");
-    }
-  }
-}
-
-async function handleLoginsClick(e) {
+function handleLoginsClick(e) {
   const btn = e.target.closest("[data-laction]");
   if (!btn) return;
   const action = btn.dataset.laction;
 
-  if (action === "lock") {
-    vault.key = null;
-    sessionStorage.removeItem("abd_vault_pass");
-    toast("Vault locked");
-    renderLoginsPane();
+  if (action === "openEdit") {
+    closeJournal();
+    openProjectModal(state.journalId);
     return;
   }
 
   const item = btn.closest(".login-item");
-  const id = item ? Number(item.dataset.id) : null;
+  if (!item) return;
+  const entry = currentEntries[Number(item.dataset.idx)];
+  if (!entry) return;
 
   if (action === "reveal") {
     const secretEl = $(".login-secret", item);
@@ -713,37 +513,7 @@ async function handleLoginsClick(e) {
     secretEl.textContent = shown ? "••••••••••••" : secretEl.dataset.secret;
     btn.innerHTML = shown ? ICONS.eye : ICONS.eyeOff;
   } else if (action === "copy") {
-    const field = btn.dataset.field;
-    const value = (currentEntries[id] || {})[field];
-    if (value) {
-      copyText(value, field === "secret" ? "Secret" : field === "username" ? "Username" : "URL");
-    }
-  } else if (action === "edit") {
-    const d = currentEntries[id] || {};
-    item.innerHTML = `
-      <form class="login-form" id="loginEditForm" data-id="${id}">
-        <input id="editTitle" placeholder="Title" maxlength="200" value="${esc(d.title || "")}" required>
-        <div class="row2">
-          <input id="editUsername" placeholder="Username (optional)" autocomplete="off" value="${esc(d.username || "")}">
-          <input id="editUrl" inputmode="url" placeholder="URL (optional)" value="${esc(d.url || "")}">
-        </div>
-        <input type="password" id="editSecret" placeholder="Password / token / key" autocomplete="new-password" value="${esc(d.secret || "")}" required>
-        <div class="note-edit-actions">
-          <button type="submit" class="btn btn-primary">Save</button>
-          <button type="button" class="btn btn-ghost" data-laction="cancelEdit">Cancel</button>
-        </div>
-      </form>`;
-  } else if (action === "cancelEdit") {
-    renderLoginsPane();
-  } else if (action === "delete") {
-    if (!confirm("Delete this login entry?")) return;
-    try {
-      await api(`/api/logins/${id}`, { method: "DELETE" });
-      toast("Login deleted");
-      await refresh();
-    } catch (err) {
-      toast(err.message);
-    }
+    copyText(entry.value, entry.label);
   }
 }
 
@@ -806,7 +576,6 @@ function bindEvents() {
     const tab = e.target.closest(".drawer-tab");
     if (tab) setDrawerTab(tab.dataset.tab);
   });
-  $("#loginsContent").addEventListener("submit", handleLoginsSubmit);
   $("#loginsContent").addEventListener("click", handleLoginsClick);
 
   $("#notesList").addEventListener("click", (e) => {

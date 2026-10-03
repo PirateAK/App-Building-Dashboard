@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
 </head>
 <body>
 
@@ -80,6 +80,11 @@
           <span class="field-label">Live preview URL</span>
           <input id="fPreview" inputmode="url" placeholder="https://your-app.example.com">
         </label>
+        <label class="field">
+          <span class="field-label">Logins &amp; keys</span>
+          <textarea id="fLogins" rows="4" placeholder="One per line, for example:&#10;Stripe dashboard: pirate@ak.dev / hunter2&#10;Neon DB: postgresql://…&#10;Vercel token: vercel_…"></textarea>
+          <span class="field-hint mono">Plain text — this dashboard is just for you. One login per line keeps the copy buttons tidy.</span>
+        </label>
         <div class="dialog-actions">
           <button type="button" class="btn btn-ghost" id="cancelProject">Cancel</button>
           <button type="submit" class="btn btn-primary" id="saveProjectBtn">Save project</button>
@@ -120,7 +125,6 @@
 
   <div id="toast" class="mono" role="status"></div>
 
-  <script src="/static/vault.js"></script>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>
