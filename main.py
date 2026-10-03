@@ -342,9 +342,15 @@ def create_app(static_dir: str) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     def index():
         return FileResponse(os.path.join(static_dir, "index.html"))
+
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
+    def favicon():
+        return FileResponse(
+            os.path.join(static_dir, "favicon.svg"), media_type="image/svg+xml"
+        )
 
     return app
 
