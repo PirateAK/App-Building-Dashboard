@@ -1,0 +1,27 @@
+[
+  {
+    "content": "[build-1] Scaffold project: pyproject deps, uv sync, DB connection setup",
+    "id": "1",
+    "status": "completed"
+  },
+  {
+    "content": "[build-2] Backend API: projects + notes CRUD, seed Walking Tour Guide",
+    "id": "2",
+    "status": "completed"
+  },
+  {
+    "content": "[build-3] Frontend: card grid, status filter/search/sort, project modal, journal drawer",
+    "id": "3",
+    "status": "completed"
+  },
+  {
+    "content": "[build-4] start.sh + launch server",
+    "id": "4",
+    "status": "completed"
+  },
+  {
+    "content": "[build-5] End-to-end API + UI verification",
+    "id": "5",
+    "status": "completed"
+  }
+]
