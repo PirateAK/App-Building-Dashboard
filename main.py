@@ -77,6 +77,8 @@ class Project(Base):
     preview_url: Mapped[str] = mapped_column(Text, default="")
     build_url: Mapped[str] = mapped_column(Text, default="")
     logins_text: Mapped[str] = mapped_column(Text, default="")
+    credits_left: Mapped[Optional[int]] = mapped_column(nullable=True)
+    refill_url: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -117,6 +119,8 @@ class ProjectIn(BaseModel):
     preview_url: str = ""
     build_url: str = ""
     logins_text: str = ""
+    credits_left: Optional[int] = Field(default=None, ge=0)
+    refill_url: str = ""
 
 
 class NoteIn(BaseModel):
@@ -172,6 +176,8 @@ def project_dict(project: Project) -> dict:
         "preview_url": project.preview_url,
         "build_url": project.build_url,
         "logins_text": project.logins_text,
+        "credits_left": project.credits_left,
+        "refill_url": project.refill_url,
         "created_at": iso(project.created_at),
         "last_note_at": iso(last_note_at),
         "note_count": len(notes),
@@ -221,6 +227,16 @@ def create_app(static_dir: str) -> FastAPI:
                     text("ALTER TABLE projects ADD COLUMN build_url TEXT DEFAULT ''")
                 )
                 logger.info("Added projects.build_url column")
+            if "credits_left" not in cols:
+                conn.execute(
+                    text("ALTER TABLE projects ADD COLUMN credits_left INTEGER")
+                )
+                logger.info("Added projects.credits_left column")
+            if "refill_url" not in cols:
+                conn.execute(
+                    text("ALTER TABLE projects ADD COLUMN refill_url TEXT DEFAULT ''")
+                )
+                logger.info("Added projects.refill_url column")
             # Remove the abandoned encrypted-vault tables (were unused).
             conn.execute(text("DROP TABLE IF EXISTS logins"))
             conn.execute(text("DROP TABLE IF EXISTS vault"))
@@ -278,6 +294,8 @@ def create_app(static_dir: str) -> FastAPI:
                 preview_url=normalize_url(data.preview_url),
                 build_url=normalize_url(data.build_url),
                 logins_text=data.logins_text.strip(),
+                credits_left=data.credits_left,
+                refill_url=normalize_url(data.refill_url),
             )
             session.add(project)
             session.commit()
@@ -298,6 +316,8 @@ def create_app(static_dir: str) -> FastAPI:
             project.preview_url = normalize_url(data.preview_url)
             project.build_url = normalize_url(data.build_url)
             project.logins_text = data.logins_text.strip()
+            project.credits_left = data.credits_left
+            project.refill_url = normalize_url(data.refill_url)
             session.commit()
             session.refresh(project)
             return project_dict(project)

@@ -15,7 +15,7 @@
       if (t) document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=7">
+  <link rel="stylesheet" href="/static/styles.css?v=8">
 </head>
 <body>
 
@@ -99,6 +99,16 @@
           <span class="field-label">Build site URL</span>
           <input id="fBuild" inputmode="url" placeholder="Where the app gets built — e.g. workshop.ai, Replit, a dev server…">
         </label>
+        <div class="row2">
+          <label class="field">
+            <span class="field-label">Credits left</span>
+            <input id="fCredits" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 120">
+          </label>
+          <label class="field">
+            <span class="field-label">Credits refill URL</span>
+            <input id="fRefill" inputmode="url" placeholder="Link to top up credits">
+          </label>
+        </div>
         <label class="field">
           <span class="field-label">Logins &amp; keys</span>
           <textarea id="fLogins" rows="4" placeholder="One per line, for example:&#10;Stripe dashboard: pirate@ak.dev / hunter2&#10;Neon DB: postgresql://…&#10;Vercel token: vercel_…"></textarea>
@@ -144,6 +154,6 @@
 
   <div id="toast" class="mono" role="status"></div>
 
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

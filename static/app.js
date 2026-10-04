@@ -202,6 +202,15 @@ function renderGrid() {
         (() => {
           const n = parseLogins(p.logins_text).length;
           return n ? ` · ${n} login${n === 1 ? "" : "s"}` : "";
+        })() +
+        (() => {
+          if (p.credits_left === null || p.credits_left === undefined) return "";
+          const low = p.credits_left <= 5 ? " cr-low" : "";
+          const label = `⚡ ${p.credits_left} CR`;
+          const refill = safeHref(p.refill_url);
+          return ` · <span class="cr-badge${low}">${refill
+            ? `<a href="${esc(refill)}" target="_blank" rel="noopener" title="Refill credits">${label} ↗</a>`
+            : label}</span>`;
         })();
       return `
       <article class="card" data-id="${p.id}" style="--i:${i}">
@@ -242,6 +251,8 @@ function openProjectModal(id = null) {
   $("#fGithub").value = p ? p.github_url : "";
   $("#fPreview").value = p ? p.preview_url : "";
   $("#fBuild").value = p ? p.build_url || "" : "";
+  $("#fCredits").value = p && p.credits_left !== null && p.credits_left !== undefined ? p.credits_left : "";
+  $("#fRefill").value = p ? p.refill_url || "" : "";
   $("#fLogins").value = p ? p.logins_text || "" : "";
   $("#projectOverlay").classList.remove("hidden");
   setTimeout(() => $("#fName").focus(), 60);
@@ -254,6 +265,7 @@ function closeProjectModal() {
 async function saveProject(e) {
   e.preventDefault();
   const id = $("#projectId").value;
+  const creditsRaw = $("#fCredits").value.trim();
   const payload = {
     name: $("#fName").value.trim(),
     pitch: $("#fPitch").value.trim(),
@@ -262,6 +274,8 @@ async function saveProject(e) {
     preview_url: normalizeUrlClient($("#fPreview").value),
     build_url: normalizeUrlClient($("#fBuild").value),
     logins_text: $("#fLogins").value.trim(),
+    credits_left: creditsRaw === "" ? null : Math.max(0, Math.round(Number(creditsRaw))),
+    refill_url: normalizeUrlClient($("#fRefill").value),
   };
   if (!payload.name) { toast("Project needs a name"); return; }
   try {
