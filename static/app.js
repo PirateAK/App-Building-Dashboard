@@ -31,6 +31,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
   copy:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  wrench:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
   eye:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff:
@@ -191,6 +193,7 @@ function renderGrid() {
     .map((p, i) => {
       const statusLower = p.status.toLowerCase();
       const previewHref = safeHref(p.preview_url);
+      const buildHref = safeHref(p.build_url);
       const githubHref = safeHref(p.github_url);
       const meta =
         (p.note_count
@@ -212,6 +215,9 @@ function renderGrid() {
           ${previewHref
             ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">Open preview ${ICONS.arrow}</a>`
             : `<span class="btn btn-preview is-disabled">No preview yet</span>`}
+          ${buildHref
+            ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} Open builder ${ICONS.arrow}</a>`
+            : ""}
           ${githubHref
             ? `<a class="btn btn-gh" href="${esc(githubHref)}" target="_blank" rel="noopener">${ICONS.github} GitHub</a>`
             : `<span class="btn btn-gh is-disabled">${ICONS.github} GitHub</span>`}
@@ -235,6 +241,7 @@ function openProjectModal(id = null) {
   $("#fStatus").value = p ? p.status : "Idea";
   $("#fGithub").value = p ? p.github_url : "";
   $("#fPreview").value = p ? p.preview_url : "";
+  $("#fBuild").value = p ? p.build_url || "" : "";
   $("#fLogins").value = p ? p.logins_text || "" : "";
   $("#projectOverlay").classList.remove("hidden");
   setTimeout(() => $("#fName").focus(), 60);
@@ -253,6 +260,7 @@ async function saveProject(e) {
     status: $("#fStatus").value,
     github_url: normalizeUrlClient($("#fGithub").value),
     preview_url: normalizeUrlClient($("#fPreview").value),
+    build_url: normalizeUrlClient($("#fBuild").value),
     logins_text: $("#fLogins").value.trim(),
   };
   if (!payload.name) { toast("Project needs a name"); return; }

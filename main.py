@@ -75,6 +75,7 @@ class Project(Base):
     status: Mapped[str] = mapped_column(String(20), default="Idea")
     github_url: Mapped[str] = mapped_column(Text, default="")
     preview_url: Mapped[str] = mapped_column(Text, default="")
+    build_url: Mapped[str] = mapped_column(Text, default="")
     logins_text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -114,6 +115,7 @@ class ProjectIn(BaseModel):
     status: str = "Idea"
     github_url: str = ""
     preview_url: str = ""
+    build_url: str = ""
     logins_text: str = ""
 
 
@@ -168,6 +170,7 @@ def project_dict(project: Project) -> dict:
         "status": project.status,
         "github_url": project.github_url,
         "preview_url": project.preview_url,
+        "build_url": project.build_url,
         "logins_text": project.logins_text,
         "created_at": iso(project.created_at),
         "last_note_at": iso(last_note_at),
@@ -213,6 +216,11 @@ def create_app(static_dir: str) -> FastAPI:
                     text("ALTER TABLE projects ADD COLUMN logins_text TEXT DEFAULT ''")
                 )
                 logger.info("Added projects.logins_text column")
+            if "build_url" not in cols:
+                conn.execute(
+                    text("ALTER TABLE projects ADD COLUMN build_url TEXT DEFAULT ''")
+                )
+                logger.info("Added projects.build_url column")
             # Remove the abandoned encrypted-vault tables (were unused).
             conn.execute(text("DROP TABLE IF EXISTS logins"))
             conn.execute(text("DROP TABLE IF EXISTS vault"))
@@ -268,6 +276,7 @@ def create_app(static_dir: str) -> FastAPI:
                 status=status,
                 github_url=normalize_url(data.github_url),
                 preview_url=normalize_url(data.preview_url),
+                build_url=normalize_url(data.build_url),
                 logins_text=data.logins_text.strip(),
             )
             session.add(project)
@@ -287,6 +296,7 @@ def create_app(static_dir: str) -> FastAPI:
             project.status = status
             project.github_url = normalize_url(data.github_url)
             project.preview_url = normalize_url(data.preview_url)
+            project.build_url = normalize_url(data.build_url)
             project.logins_text = data.logins_text.strip()
             session.commit()
             session.refresh(project)

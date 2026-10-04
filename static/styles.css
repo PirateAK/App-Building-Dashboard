@@ -319,6 +319,18 @@ button { font: inherit; color: inherit; }
 
 .btn-preview.is-disabled:active { transform: none; }
 
+.btn-builder {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #52c7e8 0%, #3b8fe0 100%);
+  color: #0a1a22;
+  min-height: 46px;
+}
+
+.btn-builder:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 6px 20px rgba(82, 199, 232, 0.3);
+}
+
 .btn-gh {
   background: var(--panel-2);
   border: 1px solid var(--border-2);
