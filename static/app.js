@@ -216,7 +216,12 @@ function renderGrid() {
       <article class="card" data-id="${p.id}" style="--i:${i}">
         <div class="card-top">
           <h3 class="proj-name">${esc(p.name)}</h3>
-          <span class="status-chip st-${statusLower}"><span class="led"></span>${esc(p.status)}</span>
+          <div class="card-top-right">
+            <span class="status-chip st-${statusLower}"><span class="led"></span>${esc(p.status)}</span>
+            ${githubHref
+              ? `<a class="gh-mini" href="${esc(githubHref)}" target="_blank" rel="noopener" title="Open GitHub repo">${ICONS.github} GitHub</a>`
+              : ""}
+          </div>
         </div>
         <p class="pitch">${esc(p.pitch) || "<span style='color:var(--faint)'>No pitch yet.</span>"}</p>
         <div class="card-meta mono">${meta}</div>
@@ -227,9 +232,6 @@ function renderGrid() {
           ${buildHref
             ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} Open builder ${ICONS.arrow}</a>`
             : ""}
-          ${githubHref
-            ? `<a class="btn btn-gh" href="${esc(githubHref)}" target="_blank" rel="noopener">${ICONS.github} GitHub</a>`
-            : `<span class="btn btn-gh is-disabled">${ICONS.github} GitHub</span>`}
           <button class="btn btn-ghost" data-action="journal">Journal · ${p.note_count}</button>
           <button class="icon-btn" data-action="edit" title="Edit project" aria-label="Edit project">${ICONS.pencil}</button>
           <button class="icon-btn danger" data-action="delete" title="Delete project" aria-label="Delete project">${ICONS.trash}</button>

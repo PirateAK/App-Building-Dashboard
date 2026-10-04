@@ -459,20 +459,7 @@ button { font: inherit; color: inherit; }
   box-shadow: 0 6px 20px color-mix(in srgb, var(--builder-a) 30%, transparent);
 }
 
-.btn-gh {
-  background: var(--panel-2);
-  border: 1px solid var(--border-2);
-  color: var(--text);
-}
-
 .btn-gh:hover { border-color: var(--amber); color: var(--amber-2); }
-
-.btn-gh.is-disabled {
-  background: transparent;
-  border: 1px dashed var(--border);
-  color: var(--faint);
-  cursor: not-allowed;
-}
 
 .icon-btn {
   display: inline-flex;
@@ -538,6 +525,39 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+
+.card-top-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: none;
+}
+
+.gh-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  transition: all 0.15s;
+}
+
+.gh-mini svg { width: 12px; height: 12px; }
+
+.gh-mini:hover {
+  border-color: var(--amber);
+  color: var(--amber-2);
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
 }
 
 .proj-name {
@@ -609,7 +629,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .card-actions {
   margin-top: auto;
   display: grid;
-  grid-template-columns: 1fr 1fr 38px 38px;
+  grid-template-columns: 1fr 38px 38px;
   gap: 8px;
 }
 
@@ -1081,7 +1101,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
   .grid { grid-template-columns: 1fr; }
 
-  .card-actions { grid-template-columns: 1fr 1fr 38px 38px; }
+  .card-actions { grid-template-columns: 1fr 38px 38px; }
 
   .row2 { grid-template-columns: 1fr; }
 
