@@ -1,6 +1,6 @@
 #!/bin/bash
 # App Building Dashboard — double-click launcher (macOS)
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/app"
 
 if ! command -v uv >/dev/null 2>&1; then
   echo "First run: installing uv, please wait..."

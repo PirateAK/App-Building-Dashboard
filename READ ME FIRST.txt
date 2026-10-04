@@ -1,0 +1,39 @@
+READ ME FIRST
+=============
+
+This folder is your own private App Building Dashboard.
+
+HOW TO START
+  Windows:  double-click   Start Dashboard
+            (the file "Start Dashboard.bat")
+
+  Mac:      double-click   start-dashboard
+            (the file "start-dashboard.command"; the first time,
+             right-click it, choose Open, then click Open)
+
+The first run takes a minute or two — it downloads the runtime and
+sets everything up by itself. Then your browser opens at:
+
+    http://127.0.0.1:8080
+
+Pin that tab (right-click the tab > Pin) and set your browser to
+"continue where you left off" at startup — the dashboard will always
+be one click away, like a regular app.
+
+DO NOT double-click index.html or any other file — only the launcher.
+The launcher opens the browser for you.
+
+YOUR DATA
+  Stored in the file "app/dashboard.db" inside this folder.
+  Nothing is sent anywhere — private, offline, this computer only.
+  To back up: copy that file. To move: copy the whole folder.
+
+TO STOP
+  Close the black window (Windows) or the Terminal window (Mac).
+
+IF PORT 8080 IS BUSY
+  Open the launcher with a text editor and change 8080 to another
+  number (e.g. 8081) in both places it appears.
+
+Source code: https://github.com/PirateAK/app-building-dashboard
+Built by Kurtis Morin - MuskegMan.com

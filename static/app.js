@@ -80,7 +80,8 @@ function normalizeUrlClient(value) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
+  const url = path.startsWith("/") ? path.slice(1) : path; // relative: works from any origin
+  const res = await fetch(url, {
     headers: { "Content-Type": "application/json" },
     ...opts,
   });
@@ -671,6 +672,24 @@ function initTheme() {
 /* ---------- init ---------- */
 
 function init() {
+  if (location.protocol === "file:") {
+    // Opened as a file — the app needs its local server running.
+    document.body.innerHTML = `
+      <div style="max-width:560px;margin:14vh auto 0;padding:0 20px;text-align:center;font-family:var(--font-display)">
+        <h1 style="font-size:26px;letter-spacing:-0.02em">One step closer —</h1>
+        <h1 style="font-size:26px;letter-spacing:-0.02em;margin-top:4px">don't open this file directly.</h1>
+        <p style="color:var(--muted);margin:18px 0 0;line-height:1.6">
+          This page is the face of the dashboard; it needs its engine running behind it.<br>
+          Close this tab, go back to the folder, and double-click:<br>
+          <b style="color:var(--text)">&nbsp;Start Dashboard&nbsp;</b> (Windows) or
+          <b style="color:var(--text)">&nbsp;start-dashboard&nbsp;</b> (Mac).
+        </p>
+        <p style="color:var(--faint);margin-top:16px;font-size:13.5px">
+          Your browser will open the dashboard by itself — then pin the tab.
+        </p>
+      </div>`;
+    return;
+  }
   const statusSelect = $("#fStatus");
   statusSelect.innerHTML = STATUSES.map(
     (s) => `<option value="${s}">${s}</option>`

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0app"
 title App Building Dashboard
 
 where uv >nul 2>nul
