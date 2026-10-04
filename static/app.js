@@ -613,6 +613,33 @@ function bindEvents() {
   });
 }
 
+/* ---------- theme switcher ---------- */
+
+const THEMES = ["workbench", "blueprint", "moss", "carbon", "paper"];
+
+function initTheme() {
+  const sel = $("#themeSelect");
+  let saved = "workbench";
+  try { saved = localStorage.getItem("abd_theme") || "workbench"; } catch { /* default */ }
+  if (!THEMES.includes(saved)) saved = "workbench";
+  sel.value = saved;
+  if (saved === "workbench") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", saved);
+  }
+  sel.addEventListener("change", () => {
+    const v = sel.value;
+    if (v === "workbench") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", v);
+    }
+    try { localStorage.setItem("abd_theme", v); } catch { /* private mode */ }
+    toast(`Theme: ${sel.selectedOptions[0].text}`);
+  });
+}
+
 /* ---------- init ---------- */
 
 function init() {
@@ -620,6 +647,7 @@ function init() {
   statusSelect.innerHTML = STATUSES.map(
     (s) => `<option value="${s}">${s}</option>`
   ).join("");
+  initTheme();
   bindEvents();
   refresh().catch((err) => {
     toast("Could not load projects — is the server running?");
