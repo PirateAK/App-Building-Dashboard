@@ -15,7 +15,7 @@
       if (t) document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=9">
+  <link rel="stylesheet" href="/static/styles.css?v=10">
 </head>
 <body>
 
@@ -39,6 +39,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         New project
       </button>
+      <button class="btn btn-ghost" id="aboutBtn">About</button>
     </div>
   </header>
 
@@ -152,8 +153,38 @@
     </aside>
   </div>
 
+  <!-- About dialog -->
+  <div class="overlay hidden" id="aboutOverlay">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <div class="dialog-head">
+        <h2 id="aboutTitle">About this workbench</h2>
+        <button class="icon-btn" id="closeAbout" aria-label="Close"></button>
+      </div>
+      <div class="about-body">
+        <p class="about-lede">A personal workbench for building software with AI agents — part dashboard, part diary, part shop window.</p>
+
+        <div class="about-section-title">What you're looking at</div>
+        <p>Every project on the board is one app: its one-line pitch, where it stands — Idea, Building, MVP, Testing, Launched, or Shelved — and links to the live app, the GitHub repo, and the builder where it's made. Each card keeps a build journal with dated entries, newest first, and a credits gauge for its build site. Nothing here is slideware: if a card says Launched, the preview link really works.</p>
+
+        <div class="about-section-title">Try my other products</div>
+        <p>My finished software — photo sorters, photo tagging tools, guide-book creators and more — lives at <strong>MuskegMan.com</strong>. Come take a look; if something there is useful to you, it's done its job.</p>
+
+        <div class="about-section-title">About Kurtis</div>
+        <p>Kurtis Morin — some know him as <strong>MuskegMan</strong> — builds software out on a ship in Alaska, with AI agents as the crew. No big team, no outside money: one builder, a notebook of ideas, and tools he actually uses. This dashboard is the yard where everything gets built and launched.</p>
+
+        <div class="about-sign">— Kurtis Morin · MuskegMan.com</div>
+
+        <div class="about-links">
+          <a class="btn btn-ghost" href="https://muskegman.com" target="_blank" rel="noopener">MuskegMan.com ↗</a>
+          <a class="btn btn-ghost" href="https://github.com/PirateAK" target="_blank" rel="noopener">GitHub ↗</a>
+          <a class="btn btn-ghost" href="mailto:leaderteamk@gmail.com">✉ leaderteamk@gmail.com</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="mono" role="status"></div>
 
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>

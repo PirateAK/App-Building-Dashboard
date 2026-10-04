@@ -602,6 +602,17 @@ function bindEvents() {
   });
   $("#loginsContent").addEventListener("click", handleLoginsClick);
 
+  $("#closeAbout").innerHTML = ICONS.close;
+  $("#aboutBtn").addEventListener("click", () =>
+    $("#aboutOverlay").classList.remove("hidden")
+  );
+  $("#closeAbout").addEventListener("click", () =>
+    $("#aboutOverlay").classList.add("hidden")
+  );
+  $("#aboutOverlay").addEventListener("mousedown", (e) => {
+    if (e.target === e.currentTarget) $("#aboutOverlay").classList.add("hidden");
+  });
+
   $("#notesList").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-note-action]");
     if (!btn) return;
@@ -626,6 +637,7 @@ function bindEvents() {
     if (e.key !== "Escape") return;
     if (!$("#journalOverlay").classList.contains("hidden")) closeJournal();
     else if (!$("#projectOverlay").classList.contains("hidden")) closeProjectModal();
+    else if (!$("#aboutOverlay").classList.contains("hidden")) $("#aboutOverlay").classList.add("hidden");
   });
 }
 
