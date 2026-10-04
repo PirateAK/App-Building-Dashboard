@@ -785,6 +785,14 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
 .about-body p strong { color: var(--text); }
 
+.about-body a { color: var(--amber-2); }
+
+.about-body a:hover { text-decoration: underline; }
+
+.about-sign a { color: var(--amber-2); text-decoration: none; }
+
+.about-sign a:hover { text-decoration: underline; }
+
 .about-sign {
   margin: 18px 0 4px;
   font-family: var(--font-mono);
