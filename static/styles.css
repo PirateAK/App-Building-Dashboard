@@ -16,6 +16,9 @@
   --amber: #f5a62b;
   --amber-2: #ffc163;
   --accent-2: #ff8e3c;
+  --builder-a: #52c7e8;
+  --builder-b: #3b8fe0;
+  --on-builder: #0a1a22;
   --on-amber: #1a130a;
   --dot: rgba(241, 233, 220, 0.05);
   --grain-opacity: 0.05;
@@ -49,6 +52,9 @@ html[data-theme="blueprint"] {
   --amber: #4cc2ff;
   --amber-2: #9bd9ff;
   --accent-2: #2f8fe8;
+  --builder-a: #a08cff;
+  --builder-b: #6a5be0;
+  --on-builder: #ffffff;
   --on-amber: #06121e;
   --dot: rgba(226, 234, 246, 0.05);
   --toolbar-bg: rgba(13, 21, 36, 0.88);
@@ -440,14 +446,14 @@ button { font: inherit; color: inherit; }
 
 .btn-builder {
   grid-column: 1 / -1;
-  background: linear-gradient(135deg, #52c7e8 0%, #3b8fe0 100%);
-  color: #0a1a22;
+  background: linear-gradient(135deg, var(--builder-a) 0%, var(--builder-b) 100%);
+  color: var(--on-builder);
   min-height: 46px;
 }
 
 .btn-builder:hover {
   filter: brightness(1.08);
-  box-shadow: 0 6px 20px rgba(82, 199, 232, 0.3);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--builder-a) 30%, transparent);
 }
 
 .btn-gh {
