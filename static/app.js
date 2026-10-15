@@ -13,6 +13,7 @@ const state = {
   sort: "updated",
   journalId: null,
   drawerTab: "journal",
+  miniCards: new Set(), // project ids currently minimized (persisted)
 };
 
 let currentEntries = []; // parsed login entries shown in the Logins tab
@@ -33,6 +34,10 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   wrench:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+  chevronUp:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg>',
+  chevronDown:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></svg>',
   eye:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff:
@@ -196,6 +201,7 @@ function renderGrid() {
       const previewHref = safeHref(p.preview_url);
       const buildHref = safeHref(p.build_url);
       const githubHref = safeHref(p.github_url);
+      const isMini = state.miniCards.has(p.id);
       const meta =
         (p.note_count
           ? `<b>${p.note_count} entr${p.note_count === 1 ? "y" : "ies"}</b> · last ${relTime(p.last_note_at)}`
@@ -214,9 +220,10 @@ function renderGrid() {
             : label}</span>`;
         })();
       return `
-      <article class="card" data-id="${p.id}" style="--i:${i}">
+      <article class="card${isMini ? " mini" : ""}" data-id="${p.id}" style="--i:${i}">
         <div class="card-top">
           <h3 class="proj-name">${esc(p.name)}</h3>
+          <button class="icon-btn small mini-toggle" data-action="toggle-mini" title="${isMini ? "Expand card" : "Minimize card"}" aria-label="${isMini ? "Expand card" : "Minimize card"}">${isMini ? ICONS.chevronDown : ICONS.chevronUp}</button>
           <div class="card-top-right">
             <span class="status-chip st-${statusLower}"><span class="led"></span>${esc(p.status)}</span>
             ${githubHref
@@ -428,6 +435,22 @@ async function saveNoteEdit(noteId, noteEl) {
   }
 }
 
+function toggleMini(id) {
+  const mini = !state.miniCards.has(id);
+  if (mini) state.miniCards.add(id); else state.miniCards.delete(id);
+  try { localStorage.setItem("abd_mini_cards", JSON.stringify([...state.miniCards])); } catch { /* private mode */ }
+  // Update in place — avoids re-animating the whole grid.
+  const card = $(`.card[data-id="${id}"]`);
+  if (card) {
+    card.classList.toggle("mini", mini);
+    const btn = $(".mini-toggle", card);
+    if (btn) {
+      btn.innerHTML = mini ? ICONS.chevronDown : ICONS.chevronUp;
+      btn.title = mini ? "Expand card" : "Minimize card";
+    }
+  }
+}
+
 /* ---------- logins tab (plain text, edited in the project window) ---------- */
 
 function parseLogins(text) {
@@ -584,6 +607,7 @@ function bindEvents() {
     if (action === "journal") openJournal(id);
     if (action === "edit") openProjectModal(id);
     if (action === "delete") deleteProject(id);
+    if (action === "toggle-mini") toggleMini(id);
   });
 
   $("#closeJournal").innerHTML = ICONS.close;
@@ -672,6 +696,9 @@ function initTheme() {
 /* ---------- init ---------- */
 
 function init() {
+  try {
+    state.miniCards = new Set(JSON.parse(localStorage.getItem("abd_mini_cards") || "[]"));
+  } catch { state.miniCards = new Set(); }
   if (location.protocol === "file:") {
     // Opened as a file — the app needs its local server running.
     document.body.innerHTML = `
