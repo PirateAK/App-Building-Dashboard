@@ -530,38 +530,56 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .mini-toggle:hover { color: var(--text); background: var(--panel-2); }
 
 .card.mini {
-  padding: 10px 12px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 12px;
   gap: 8px;
   align-self: start;
 }
 
-.card.mini .proj-name { font-size: 15px; }
+/* dissolve the card's inner groups so everything shares one line */
+.card.mini .card-top,
+.card.mini .card-top-right,
+.card.mini .card-actions { display: contents; }
+
+.card.mini .proj-name {
+  order: 1;
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card.mini .status-chip { order: 3; padding: 4px 9px; font-size: 9.5px; }
+
+.card.mini .mini-toggle { order: 7; width: 26px; height: 26px; }
 
 .card.mini .pitch,
 .card.mini .card-meta,
-.card.mini .gh-mini,
 .card.mini .card-actions .btn-ghost,
 .card.mini .card-actions .icon-btn.danger { display: none; }
 
-.card.mini .card-actions { display: flex; align-items: center; }
+.card.mini .gh-mini { order: 2; padding: 3px 8px; }
+
+.card.mini .card-actions .btn-preview { order: 4; }
+
+.card.mini .card-actions .btn-builder { order: 5; }
+
+.card.mini .card-actions .icon-btn:not(.danger) { order: 6; }
 
 .card.mini .card-actions .btn-preview,
 .card.mini .card-actions .btn-builder {
-  flex: 1 1 0;
-  min-height: 30px;
-  padding: 4px 8px;
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 10px;
   font-size: 10px;
 }
 
-.card.mini .card-actions .icon-btn { width: 30px; height: 30px; }
-
-.card.mini .card-top { gap: 8px; }
-
-.card.mini .card-top-right { gap: 5px; }
-
-.card.mini .status-chip { padding: 3px 8px; font-size: 9px; }
-
-.card.mini .mini-toggle { width: 24px; height: 24px; }
+.card.mini .card-actions .icon-btn { width: 28px; height: 28px; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(14px); }
