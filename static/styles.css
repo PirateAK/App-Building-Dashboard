@@ -530,26 +530,38 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .mini-toggle:hover { color: var(--text); background: var(--panel-2); }
 
 .card.mini {
-  padding: 14px 16px;
-  gap: 9px;
+  padding: 10px 12px;
+  gap: 8px;
   align-self: start;
 }
 
-.card.mini .proj-name { font-size: 17px; }
+.card.mini .proj-name { font-size: 15px; }
 
 .card.mini .pitch,
-.card.mini .card-meta { display: none; }
+.card.mini .card-meta,
+.card.mini .gh-mini,
+.card.mini .card-actions .btn-ghost,
+.card.mini .card-actions .icon-btn.danger { display: none; }
 
-.card.mini .btn-preview,
-.card.mini .btn-builder { min-height: 36px; font-size: 11px; }
+.card.mini .card-actions { display: flex; align-items: center; }
 
-.card.mini .card-actions { grid-template-columns: 1fr 32px 32px; gap: 7px; }
+.card.mini .card-actions .btn-preview,
+.card.mini .card-actions .btn-builder {
+  flex: 1 1 0;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 10px;
+}
 
-.card.mini .btn-ghost { min-height: 32px; padding: 6px 10px; font-size: 11px; }
+.card.mini .card-actions .icon-btn { width: 30px; height: 30px; }
 
-.card.mini .card-actions .icon-btn { width: 32px; height: 32px; }
+.card.mini .card-top { gap: 8px; }
 
-.card.mini .card-top-right { gap: 6px; }
+.card.mini .card-top-right { gap: 5px; }
+
+.card.mini .status-chip { padding: 3px 8px; font-size: 9px; }
+
+.card.mini .mini-toggle { width: 24px; height: 24px; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(14px); }
