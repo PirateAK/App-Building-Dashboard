@@ -494,6 +494,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 18px;
+  align-items: start;
 }
 
 .card {
@@ -528,7 +529,11 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
 .mini-toggle:hover { color: var(--text); background: var(--panel-2); }
 
-.card.mini { padding: 14px 16px; gap: 9px; }
+.card.mini {
+  padding: 14px 16px;
+  gap: 9px;
+  align-self: start;
+}
 
 .card.mini .proj-name { font-size: 17px; }
 
