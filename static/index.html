@@ -15,7 +15,7 @@
       if (t) document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="static/styles.css?v=22">
+  <link rel="stylesheet" href="static/styles.css?v=23">
 </head>
 <body>
 
@@ -43,6 +43,30 @@
     </div>
   </header>
 
+  <!-- Embedded browser panel -->
+  <section class="embed hidden" id="embedPanel">
+    <div class="embed-inner" id="embedInner">
+      <div class="embed-bar">
+        <button type="button" class="icon-btn small" id="embedCollapseBtn" title="Collapse panel" aria-label="Collapse panel"></button>
+        <span class="embed-url mono" id="embedUrl">about:blank</span>
+        <label class="embed-opt mono" title="When on, the card link buttons load here instead of a new browser tab">
+          <input type="checkbox" id="embedLinks">
+          Links open here
+        </label>
+        <a class="icon-btn small" id="embedExternal" href="#" target="_blank" rel="noopener" title="Open in default browser">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+        </a>
+        <button type="button" class="icon-btn small danger" id="embedClose" title="Close panel" aria-label="Close panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="embed-body">
+        <iframe id="embedFrame" title="Embedded browser"></iframe>
+        <div class="embed-empty mono" id="embedEmpty">Click a card's Preview, Builder or GitHub button to load it here.</div>
+      </div>
+    </div>
+  </section>
+
   <div class="toolbar">
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -58,6 +82,7 @@
         <option value="name">Name A–Z</option>
       </select>
     </label>
+    <button type="button" class="btn btn-ghost mini-all" id="embedBtn" title="Show or hide the embedded browser panel">Browser</button>
     <button type="button" class="btn btn-ghost mini-all" id="miniAllBtn" title="Collapse or expand every card">Minimize all</button>
     <label class="sort-wrap">
       <span>Chips</span>
@@ -193,6 +218,6 @@
 
   <div id="toast" class="mono" role="status"></div>
 
-  <script src="static/app.js?v=16"></script>
+  <script src="static/app.js?v=17"></script>
 </body>
 </html>

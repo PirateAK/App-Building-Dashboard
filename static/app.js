@@ -16,6 +16,7 @@ const state = {
   miniCards: new Set(), // project ids currently minimized (persisted)
   localLaunch: false, // true only on a local copy with DASHBOARD_LOCAL=1
   chipOrder: null, // custom status-chip order (array of status names) or null
+  embed: { open: false, collapsed: false, linksHere: false, url: "" },
 };
 
 let currentEntries = []; // parsed login entries shown in the Logins tab
@@ -511,6 +512,58 @@ async function launchProject(id) {
   }
 }
 
+/* ---------- embedded browser panel ---------- */
+
+function saveEmbedState() {
+  try {
+    localStorage.setItem("abd_embed", JSON.stringify(state.embed));
+  } catch { /* private mode */ }
+}
+
+function syncEmbedUI() {
+  const panel = $("#embedPanel");
+  const inner = $("#embedInner");
+  panel.classList.toggle("hidden", !state.embed.open);
+  inner.classList.toggle("mini", state.embed.collapsed);
+  const collapseBtn = $("#embedCollapseBtn");
+  collapseBtn.innerHTML = state.embed.collapsed ? ICONS.chevronDown : ICONS.chevronUp;
+  collapseBtn.title = state.embed.collapsed ? "Expand panel" : "Collapse panel";
+  $("#embedLinks").checked = state.embed.linksHere;
+  $("#embedUrl").textContent = state.embed.url || "about:blank";
+  $("#embedExternal").href = state.embed.url || "#";
+  const frame = $("#embedFrame");
+  if (state.embed.url && frame.src !== state.embed.url) {
+    frame.src = state.embed.url;
+    $("#embedEmpty").classList.add("hidden");
+  } else if (!state.embed.url) {
+    $("#embedEmpty").classList.remove("hidden");
+  }
+  $("#embedBtn").textContent = state.embed.open ? "Close browser" : "Browser";
+}
+
+function openEmbed(url) {
+  state.embed.open = true;
+  state.embed.collapsed = false;
+  if (url) state.embed.url = url;
+  saveEmbedState();
+  syncEmbedUI();
+  const panel = $("#embedPanel");
+  panel.classList.remove("hidden");
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function closeEmbed() {
+  state.embed.open = false;
+  saveEmbedState();
+  syncEmbedUI();
+}
+
+function toggleEmbedCollapse() {
+  state.embed.collapsed = !state.embed.collapsed;
+  saveEmbedState();
+  syncEmbedUI();
+}
+
 /* ---------- logins tab (plain text, edited in the project window) ---------- */
 
 function parseLogins(text) {
@@ -718,6 +771,12 @@ function bindEvents() {
   });
 
   $("#grid").addEventListener("click", (e) => {
+    const link = e.target.closest("a.btn-preview, a.btn-builder, a.gh-mini");
+    if (link && state.embed.open && state.embed.linksHere) {
+      e.preventDefault();
+      openEmbed(link.href);
+      return;
+    }
     const btn = e.target.closest("[data-action]");
     if (!btn) return;
     const id = Number(btn.closest(".card").dataset.id);
@@ -727,6 +786,17 @@ function bindEvents() {
     if (action === "delete") deleteProject(id);
     if (action === "toggle-mini") toggleMini(id);
     if (action === "run") launchProject(id);
+  });
+
+  $("#embedBtn").addEventListener("click", () => {
+    if (state.embed.open) closeEmbed(); else openEmbed();
+  });
+  $("#embedCollapseBtn").addEventListener("click", toggleEmbedCollapse);
+  $("#embedClose").addEventListener("click", closeEmbed);
+  $("#embedLinks").addEventListener("change", (e) => {
+    state.embed.linksHere = e.target.checked;
+    saveEmbedState();
+    if (state.embed.linksHere) toast("Card links open in the panel");
   });
 
   $("#closeJournal").innerHTML = ICONS.close;
@@ -824,6 +894,17 @@ function init() {
     const co = JSON.parse(localStorage.getItem("abd_chip_order") || "null");
     if (Array.isArray(co)) state.chipOrder = co.filter((s) => STATUSES.includes(s));
   } catch { state.chipOrder = null; }
+  try {
+    const em = JSON.parse(localStorage.getItem("abd_embed") || "null");
+    if (em && typeof em === "object") {
+      state.embed = {
+        open: !!em.open,
+        collapsed: !!em.collapsed,
+        linksHere: !!em.linksHere,
+        url: typeof em.url === "string" ? em.url : "",
+      };
+    }
+  } catch { /* defaults */ }
   if (location.protocol === "file:") {
     // Opened as a file — the app needs its local server running.
     document.body.innerHTML = `
@@ -849,6 +930,7 @@ function init() {
   initTheme();
   bindEvents();
   syncChipMode();
+  syncEmbedUI();
   api("/api/config")
     .then((c) => {
       state.localLaunch = !!c.local_launch;
