@@ -256,10 +256,10 @@ function renderGrid() {
         <div class="card-meta mono">${meta}</div>
         <div class="card-actions">
           ${previewHref
-            ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
+            ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">${faviconTag(previewHref, "")} ${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
             : `<span class="btn btn-preview is-disabled">No preview yet</span>`}
           ${buildHref
-            ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} ${isMini ? "Builder" : `Open builder ${ICONS.arrow}`}</a>`
+            ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${faviconTag(buildHref, ICONS.wrench)} ${isMini ? "Builder" : `Open builder ${ICONS.arrow}`}</a>`
             : ""}
           <button class="btn btn-ghost" data-action="journal">Journal · ${p.note_count}</button>
           ${state.localLaunch && (p.launch_cmd || "").trim()
@@ -488,10 +488,10 @@ function toggleMini(id) {
     }
     const pb = $(".btn-preview", card);
     if (pb && !pb.classList.contains("is-disabled")) {
-      pb.innerHTML = `${mini ? "Preview" : "Open preview"} ${ICONS.arrow}`;
+      pb.innerHTML = `${faviconTag(pb.href, "")} ${mini ? "Preview" : "Open preview"} ${ICONS.arrow}`;
     }
     const bb = $(".btn-builder", card);
-    if (bb) bb.innerHTML = `${ICONS.wrench} ${mini ? "Builder" : `Open builder ${ICONS.arrow}`}`;
+    if (bb) bb.innerHTML = `${faviconTag(bb.href, ICONS.wrench)} ${mini ? "Builder" : `Open builder ${ICONS.arrow}`}`;
   }
   updateMiniAllBtn();
 }
@@ -511,6 +511,30 @@ async function launchProject(id) {
     toast(err.message);
   }
 }
+
+function faviconTag(url, fallbackSvg) {
+  const href = safeHref(url);
+  if (!href) return "";
+  let host = "";
+  try { host = new URL(href).hostname; } catch { return ""; }
+  if (!host) return "";
+  const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
+  return `<img class="favicon" src="${esc(src)}" alt="" loading="lazy" data-fallback="${esc(fallbackSvg || "")}">`;
+}
+
+/* broken favicon images fall back to their button's icon (or hide) */
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!img || !img.classList || !img.classList.contains("favicon")) return;
+  if (img.dataset.fallback) {
+    const span = document.createElement("span");
+    span.className = "favicon-fallback";
+    span.innerHTML = img.dataset.fallback;
+    img.replaceWith(span);
+  } else {
+    img.style.display = "none";
+  }
+}, true);
 
 /* ---------- embedded browser panel ---------- */
 
