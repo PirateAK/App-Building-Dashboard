@@ -41,6 +41,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg>',
   chevronDown:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></svg>',
+  globe:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
   play:
     '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a.7.7 0 0 0 1.07.6l10.2-6.5a.7.7 0 0 0 0-1.2L9.07 4.9A.7.7 0 0 0 8 5.5z"/></svg>',
   eye:
@@ -243,6 +245,7 @@ function renderGrid() {
       return `
       <article class="card${isMini ? " mini" : ""}" data-id="${p.id}" style="--i:${i}">
         <div class="card-top">
+          ${siteFaviconTag(p)}
           <h3 class="proj-name">${esc(p.name)}</h3>
           <button class="icon-btn small mini-toggle" data-action="toggle-mini" title="${isMini ? "Expand card" : "Minimize card"}" aria-label="${isMini ? "Expand card" : "Minimize card"}">${isMini ? ICONS.chevronDown : ICONS.chevronUp}</button>
           <div class="card-top-right">
@@ -256,10 +259,10 @@ function renderGrid() {
         <div class="card-meta mono">${meta}</div>
         <div class="card-actions">
           ${previewHref
-            ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">${faviconTag(previewHref, "")} ${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
+            ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
             : `<span class="btn btn-preview is-disabled">No preview yet</span>`}
           ${buildHref
-            ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${faviconTag(buildHref, ICONS.wrench)} ${isMini ? "Builder" : `Open builder ${ICONS.arrow}`}</a>`
+            ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} ${isMini ? "Builder" : `Open builder ${ICONS.arrow}`}</a>`
             : ""}
           <button class="btn btn-ghost" data-action="journal">Journal · ${p.note_count}</button>
           ${state.localLaunch && (p.launch_cmd || "").trim()
@@ -488,10 +491,10 @@ function toggleMini(id) {
     }
     const pb = $(".btn-preview", card);
     if (pb && !pb.classList.contains("is-disabled")) {
-      pb.innerHTML = `${faviconTag(pb.href, "")} ${mini ? "Preview" : "Open preview"} ${ICONS.arrow}`;
+      pb.innerHTML = `${mini ? "Preview" : "Open preview"} ${ICONS.arrow}`;
     }
     const bb = $(".btn-builder", card);
-    if (bb) bb.innerHTML = `${faviconTag(bb.href, ICONS.wrench)} ${mini ? "Builder" : `Open builder ${ICONS.arrow}`}`;
+    if (bb) bb.innerHTML = `${ICONS.wrench} ${mini ? "Builder" : `Open builder ${ICONS.arrow}`}`;
   }
   updateMiniAllBtn();
 }
@@ -520,6 +523,10 @@ function faviconTag(url, fallbackSvg) {
   if (!host) return "";
   const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
   return `<img class="favicon" src="${esc(src)}" alt="" loading="lazy" data-fallback="${esc(fallbackSvg || "")}">`;
+}
+
+function siteFaviconTag(p) {
+  return faviconTag(p.build_url, ICONS.globe) || faviconTag(p.preview_url, ICONS.globe);
 }
 
 /* broken favicon images fall back to their button's icon (or hide) */

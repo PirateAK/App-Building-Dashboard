@@ -608,31 +608,30 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .card.mini .card-actions .icon-btn { width: 26px; height: 26px; }
 
 .favicon {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex: none;
-  border-radius: 3px;
+  border-radius: 4px;
   background: #fff;
   padding: 1px;
   box-sizing: content-box;
 }
 
-.card.mini .favicon { width: 12px; height: 12px; padding: 1px; }
+.card-top .favicon { align-self: center; }
+
+.card.mini .card-top .favicon { width: 15px; height: 15px; }
 
 .favicon-fallback {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex: none;
+  color: var(--muted);
 }
 
-.favicon-fallback svg { width: 15px; height: 15px; }
-
-.card.mini .favicon-fallback { width: 14px; height: 14px; }
-
-.card.mini .favicon-fallback svg { width: 14px; height: 14px; }
+.favicon-fallback svg { width: 16px; height: 16px; }
 
 .mini-all { min-height: 38px; padding: 8px 12px; font-size: 10.5px; }
 
