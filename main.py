@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -414,8 +415,9 @@ def create_app(static_dir: str) -> FastAPI:
             session.commit()
 
     # --- Local launcher (only active on a local copy of the dashboard) --------
+    # Always enabled for the packaged desktop exe; flag-gated for web copies.
 
-    LOCAL_LAUNCH = os.environ.get("DASHBOARD_LOCAL") == "1"
+    LOCAL_LAUNCH = os.environ.get("DASHBOARD_LOCAL") == "1" or getattr(sys, "frozen", False)
 
     @app.get("/api/config")
     def get_config():
@@ -466,5 +468,5 @@ def create_app(static_dir: str) -> FastAPI:
     return app
 
 
-STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 app = create_app(STATIC_DIR)
