@@ -15,6 +15,7 @@ const state = {
   drawerTab: "journal",
   miniCards: new Set(), // project ids currently minimized (persisted)
   localLaunch: false, // true only on a local copy with DASHBOARD_LOCAL=1
+  chipOrder: null, // custom status-chip order (array of status names) or null
 };
 
 let currentEntries = []; // parsed login entries shown in the Logins tab
@@ -147,15 +148,32 @@ function renderChips() {
   for (const s of STATUSES) {
     counts[s] = state.projects.filter((p) => p.status === s).length;
   }
-  const list = ["All", ...STATUSES];
+  const list = ["All", ...orderedStatuses()];
   $("#statusChips").innerHTML = list
-    .map((s) => {
+    .map((s, i) => {
       const cls = s === "All" ? "chip-all" : `chip-${s.toLowerCase()}`;
       const active = state.filter === s ? "active" : "";
-      return `<button class="chip ${cls} ${active}" data-status="${s}">
+      const draggable = s === "All" ? "false" : "true";
+      return `<button class="chip ${cls} ${active}" data-status="${s}" data-idx="${i}" draggable="${draggable}" title="${s === "All" ? "All projects" : "Drag to reorder"}">
         <span class="led"></span>${s} <b>${counts[s]}</b></button>`;
     })
     .join("");
+}
+
+function orderedStatuses() {
+  if (!state.chipOrder || !state.chipOrder.length) return [...STATUSES];
+  const custom = state.chipOrder.filter((s) => STATUSES.includes(s));
+  for (const s of STATUSES) if (!custom.includes(s)) custom.push(s);
+  return custom;
+}
+
+function saveChipOrder() {
+  try { localStorage.setItem("abd_chip_order", JSON.stringify(state.chipOrder)); } catch { /* private mode */ }
+}
+
+function syncChipMode() {
+  const sel = $("#chipMode");
+  if (sel) sel.value = state.chipOrder ? "custom" : "default";
 }
 
 function visibleProjects() {
@@ -627,6 +645,64 @@ function bindEvents() {
     renderGrid();
   });
 
+  // drag-to-reorder status chips
+  let draggedStatus = null;
+  const chipsEl = $("#statusChips");
+
+  chipsEl.addEventListener("dragstart", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip || chip.dataset.status === "All") { e.preventDefault(); return; }
+    draggedStatus = chip.dataset.status;
+    chip.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", draggedStatus);
+  });
+
+  chipsEl.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const chip = e.target.closest(".chip");
+    $$(".chip.drag-over", chipsEl).forEach((c) => c.classList.remove("drag-over"));
+    if (chip && chip.dataset.status !== draggedStatus && chip.dataset.status !== "All") {
+      chip.classList.add("drag-over");
+    }
+  });
+
+  chipsEl.addEventListener("dragleave", (e) => {
+    const chip = e.target.closest(".chip");
+    if (chip) chip.classList.remove("drag-over");
+  });
+
+  chipsEl.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const chip = e.target.closest(".chip");
+    $$(".chip.drag-over", chipsEl).forEach((c) => c.classList.remove("drag-over"));
+    if (!chip || !draggedStatus || chip.dataset.status === "All" || chip.dataset.status === draggedStatus) return;
+    const order = orderedStatuses();
+    order.splice(order.indexOf(draggedStatus), 1);
+    order.splice(order.indexOf(chip.dataset.status), 0, draggedStatus);
+    state.chipOrder = order;
+    saveChipOrder();
+    syncChipMode();
+    renderChips();
+  });
+
+  chipsEl.addEventListener("dragend", () => {
+    draggedStatus = null;
+    $$(".chip", chipsEl).forEach((c) => c.classList.remove("dragging", "drag-over"));
+  });
+
+  $("#chipMode").addEventListener("change", (e) => {
+    if (e.target.value === "default") {
+      state.chipOrder = null;
+      try { localStorage.removeItem("abd_chip_order"); } catch { /* ignore */ }
+    } else {
+      state.chipOrder = state.chipOrder && state.chipOrder.length ? [...state.chipOrder] : [...STATUSES];
+      saveChipOrder();
+    }
+    renderChips();
+  });
+
   let searchTimer;
   $("#search").addEventListener("input", (e) => {
     clearTimeout(searchTimer);
@@ -744,6 +820,10 @@ function init() {
   try {
     state.miniCards = new Set(JSON.parse(localStorage.getItem("abd_mini_cards") || "[]"));
   } catch { state.miniCards = new Set(); }
+  try {
+    const co = JSON.parse(localStorage.getItem("abd_chip_order") || "null");
+    if (Array.isArray(co)) state.chipOrder = co.filter((s) => STATUSES.includes(s));
+  } catch { state.chipOrder = null; }
   if (location.protocol === "file:") {
     // Opened as a file — the app needs its local server running.
     document.body.innerHTML = `
@@ -768,6 +848,7 @@ function init() {
   ).join("");
   initTheme();
   bindEvents();
+  syncChipMode();
   api("/api/config")
     .then((c) => {
       state.localLaunch = !!c.local_launch;
