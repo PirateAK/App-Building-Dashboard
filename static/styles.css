@@ -538,23 +538,54 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .mini-toggle:hover { color: var(--text); background: var(--panel-2); }
 
 .card.mini {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
   padding: 8px 12px;
-  gap: 8px;
+  gap: 6px;
   align-self: start;
 }
 
-.card.mini .proj-name { font-size: 15px; }
+/* flatten the card's inner groups so all pieces share one flex flow */
+.card.mini .card-top,
+.card.mini .card-top-right,
+.card.mini .card-actions { display: contents; }
 
-.card.mini .card-top { gap: 8px; }
+/* line 1: full title + status + edit + chevron */
+.card.mini .proj-name {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 
-.card.mini .card-top-right { flex-direction: row; align-items: center; gap: 6px; }
+.card.mini .status-chip { order: 2; padding: 4px 9px; font-size: 9.5px; }
+
+.card.mini .card-actions .icon-btn:not(.danger):not(.run) { order: 3; }
+
+.card.mini .mini-toggle { order: 4; width: 26px; height: 26px; }
+
+/* forced line break between identity row and launch row */
+.card.mini::before {
+  content: "";
+  order: 5;
+  flex-basis: 100%;
+  height: 0;
+}
+
+/* line 2: the three launch links (builder, preview, github) + run */
+.card.mini .card-actions .btn-builder { order: 6; }
+.card.mini .card-actions .btn-preview { order: 7; }
+.card.mini .gh-mini { order: 8; padding: 3px 8px; }
+.card.mini .card-actions .icon-btn.run { order: 9; }
 
 .card.mini .pitch,
 .card.mini .card-meta,
 .card.mini .card-actions .btn-ghost,
 .card.mini .card-actions .icon-btn.danger { display: none; }
-
-.card.mini .card-actions { display: flex; align-items: center; }
 
 .card.mini .card-actions .btn-preview,
 .card.mini .card-actions .btn-builder {
@@ -564,13 +595,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   font-size: 10px;
 }
 
-.card.mini .card-actions .icon-btn { width: 28px; height: 28px; flex: none; }
-
-.card.mini .status-chip { padding: 4px 9px; font-size: 9.5px; }
-
-.card.mini .gh-mini { padding: 3px 8px; }
-
-.card.mini .mini-toggle { width: 26px; height: 26px; }
+.card.mini .card-actions .icon-btn { width: 28px; height: 28px; }
 
 .card.mini .card-actions .btn-preview,
 .card.mini .card-actions .btn-builder {
