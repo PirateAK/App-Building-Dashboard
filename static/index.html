@@ -15,7 +15,7 @@
       if (t) document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="static/styles.css?v=20">
+  <link rel="stylesheet" href="static/styles.css?v=21">
 </head>
 <body>
 
@@ -75,24 +75,22 @@
       </div>
       <form id="projectForm" novalidate>
         <input type="hidden" id="projectId">
-        <label class="field">
+        <label class="field field-wide">
           <span class="field-label">Name <i>*</i></span>
           <input id="fName" maxlength="200" placeholder="e.g. Walking Tour Guide" required>
         </label>
-        <label class="field">
+        <label class="field field-wide">
           <span class="field-label">One-line pitch</span>
           <textarea id="fPitch" rows="2" placeholder="What is it, in one sentence?"></textarea>
         </label>
-        <div class="row2">
-          <label class="field">
-            <span class="field-label">Status</span>
-            <select id="fStatus"></select>
-          </label>
-          <label class="field">
-            <span class="field-label">GitHub repo</span>
-            <input id="fGithub" inputmode="url" placeholder="github.com/you/repo">
-          </label>
-        </div>
+        <label class="field">
+          <span class="field-label">Status</span>
+          <select id="fStatus"></select>
+        </label>
+        <label class="field">
+          <span class="field-label">GitHub repo</span>
+          <input id="fGithub" inputmode="url" placeholder="github.com/you/repo">
+        </label>
         <label class="field">
           <span class="field-label">Live preview URL</span>
           <input id="fPreview" inputmode="url" placeholder="https://your-app.example.com">
@@ -105,22 +103,20 @@
           <span class="field-label">Local launch (path to .bat)</span>
           <input id="fLaunchCmd" placeholder="C:\Apps\MyApp\Start.bat — adds a Run button on this computer">
         </label>
-        <div class="row2">
-          <label class="field">
-            <span class="field-label">Credits left</span>
-            <input id="fCredits" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 120">
-          </label>
-          <label class="field">
-            <span class="field-label">Credits refill URL</span>
-            <input id="fRefill" inputmode="url" placeholder="Link to top up credits">
-          </label>
-        </div>
         <label class="field">
+          <span class="field-label">Credits left</span>
+          <input id="fCredits" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 120">
+        </label>
+        <label class="field">
+          <span class="field-label">Credits refill URL</span>
+          <input id="fRefill" inputmode="url" placeholder="Link to top up credits">
+        </label>
+        <label class="field field-wide">
           <span class="field-label">Logins &amp; keys</span>
-          <textarea id="fLogins" rows="4" placeholder="One per line, for example:&#10;Stripe dashboard: pirate@ak.dev / hunter2&#10;Neon DB: postgresql://…&#10;Vercel token: vercel_…"></textarea>
+          <textarea id="fLogins" rows="3" placeholder="One per line, for example:&#10;Stripe dashboard: pirate@ak.dev / hunter2&#10;Neon DB: postgresql://…&#10;Vercel token: vercel_…"></textarea>
           <span class="field-hint mono">Plain text — this dashboard is just for you. One login per line keeps the copy buttons tidy.</span>
         </label>
-        <div class="dialog-actions">
+        <div class="dialog-actions field-wide">
           <button type="button" class="btn btn-ghost" id="cancelProject">Cancel</button>
           <button type="submit" class="btn btn-primary" id="saveProjectBtn">Save project</button>
         </div>

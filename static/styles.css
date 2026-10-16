@@ -775,13 +775,20 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .dialog {
   width: 100%;
   max-width: 560px;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--border-2);
   border-radius: 18px;
-  padding: 24px;
+  padding: 18px 20px;
   box-shadow: var(--shadow);
   animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
 }
+
+.dialog::-webkit-scrollbar { width: 8px; }
+.dialog::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 8px; }
 
 @keyframes pop {
   from { opacity: 0; transform: translateY(16px) scale(0.97); }
@@ -791,22 +798,32 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
-.dialog-head h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.dialog-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+
+#projectForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+
+#projectForm .field { margin-bottom: 0; }
+
+.field-wide { grid-column: 1 / -1; }
 
 .field { display: block; margin-bottom: 14px; }
 
 .field-label {
   display: block;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .field-label i { color: var(--amber); font-style: normal; }
@@ -815,10 +832,10 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .field textarea,
 .field select {
   width: 100%;
-  padding: 11px 13px;
+  padding: 8px 11px;
   background: var(--panel-3);
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: 10px;
   color: var(--text);
   font-family: var(--font-display);
   font-size: 14px;
@@ -848,7 +865,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 /* ---------- About dialog ---------- */
@@ -1250,9 +1269,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
   .card-actions { grid-template-columns: 1fr 38px 38px; }
 
-  .row2 { grid-template-columns: 1fr; }
+  #projectForm { grid-template-columns: 1fr; }
 
-  .dialog { padding: 20px 16px; border-radius: 16px; }
+  .dialog { padding: 16px; border-radius: 16px; }
 
   .drawer-head { padding: 20px 16px; }
 
