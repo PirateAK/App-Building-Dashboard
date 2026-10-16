@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 import subprocess
 from datetime import datetime, timezone
 from typing import Optional
@@ -140,6 +141,10 @@ def normalize_url(value: str) -> str:
     return value
 
 
+def looks_like_windows_path(value: str) -> bool:
+    return bool(re.match(r"^[A-Za-z]:[\\/]", value)) or value.startswith("\\\\")
+
+
 def as_utc(dt: Optional[datetime]) -> Optional[datetime]:
     if dt is None:
         return None
@@ -250,6 +255,21 @@ def create_app(static_dir: str) -> FastAPI:
             conn.execute(text("DROP TABLE IF EXISTS logins"))
             conn.execute(text("DROP TABLE IF EXISTS vault"))
 
+    # Heal entries where a local file path was typed into Build site URL.
+    with Session() as session:
+        healed = 0
+        for p in session.scalars(select(Project)).all():
+            bu = (p.build_url or "").strip()
+            if bu.lower().startswith("https://") and looks_like_windows_path(bu[8:]):
+                raw = bu[8:]
+                if not (p.launch_cmd or "").strip():
+                    p.launch_cmd = raw
+                p.build_url = ""
+                healed += 1
+        if healed:
+            session.commit()
+            logger.info("Moved %d local path(s) from build_url to launch_cmd", healed)
+
     # Seed on first run only.
     with Session() as session:
         count = session.scalar(select(func.count(Project.id)))
@@ -294,6 +314,12 @@ def create_app(static_dir: str) -> FastAPI:
     @app.post("/api/projects", status_code=201)
     def create_project(data: ProjectIn):
         status = validate_status(data.status)
+        raw_build = (data.build_url or "").strip()
+        launch = (data.launch_cmd or "").strip()
+        if looks_like_windows_path(raw_build):
+            if not launch:
+                launch = raw_build
+            raw_build = ""
         with Session() as session:
             project = Project(
                 name=data.name.strip(),
@@ -301,11 +327,11 @@ def create_app(static_dir: str) -> FastAPI:
                 status=status,
                 github_url=normalize_url(data.github_url),
                 preview_url=normalize_url(data.preview_url),
-                build_url=normalize_url(data.build_url),
+                build_url=normalize_url(raw_build),
                 logins_text=data.logins_text.strip(),
                 credits_left=data.credits_left,
                 refill_url=normalize_url(data.refill_url),
-                launch_cmd=(data.launch_cmd or "").strip(),
+                launch_cmd=launch,
             )
             session.add(project)
             session.commit()
@@ -315,6 +341,12 @@ def create_app(static_dir: str) -> FastAPI:
     @app.put("/api/projects/{project_id}")
     def update_project(project_id: int, data: ProjectIn):
         status = validate_status(data.status)
+        raw_build = (data.build_url or "").strip()
+        launch = (data.launch_cmd or "").strip()
+        if looks_like_windows_path(raw_build):
+            if not launch:
+                launch = raw_build
+            raw_build = ""
         with Session() as session:
             project = session.get(Project, project_id)
             if not project:
@@ -324,11 +356,11 @@ def create_app(static_dir: str) -> FastAPI:
             project.status = status
             project.github_url = normalize_url(data.github_url)
             project.preview_url = normalize_url(data.preview_url)
-            project.build_url = normalize_url(data.build_url)
+            project.build_url = normalize_url(raw_build)
             project.logins_text = data.logins_text.strip()
             project.credits_left = data.credits_left
             project.refill_url = normalize_url(data.refill_url)
-            project.launch_cmd = (data.launch_cmd or "").strip()
+            project.launch_cmd = launch
             session.commit()
             session.refresh(project)
             return project_dict(project)

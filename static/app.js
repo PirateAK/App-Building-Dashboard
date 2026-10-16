@@ -310,7 +310,7 @@ async function saveProject(e) {
     status: $("#fStatus").value,
     github_url: normalizeUrlClient($("#fGithub").value),
     preview_url: normalizeUrlClient($("#fPreview").value),
-    build_url: normalizeUrlClient($("#fBuild").value),
+    build_url: $("#fBuild").value.trim(), // raw: server detects local paths
     launch_cmd: $("#fLaunchCmd").value.trim(),
     logins_text: $("#fLogins").value.trim(),
     credits_left: creditsRaw === "" ? null : Math.max(0, Math.round(Number(creditsRaw))),
@@ -574,6 +574,7 @@ function syncEmbedUI() {
 function openEmbed(url) {
   state.embed.open = true;
   state.embed.collapsed = false;
+  state.embed.linksHere = true; // panel open = links load here (uncheck to opt out)
   if (url) state.embed.url = url;
   saveEmbedState();
   syncEmbedUI();
@@ -974,3 +975,4 @@ function init() {
 }
 
 init();
+window.__ABD_BUILD = "app-v20-7ffb139";
