@@ -514,24 +514,42 @@ async function launchProject(id) {
   }
 }
 
-function faviconTag(url, fallbackSvg) {
+function faviconSources(url) {
   const href = safeHref(url);
-  if (!href) return "";
+  if (!href) return [];
   let host = "";
-  try { host = new URL(href).hostname; } catch { return ""; }
-  if (!host) return "";
-  const src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`;
-  return `<img class="favicon" src="${esc(src)}" alt="" loading="lazy" data-fallback="${esc(fallbackSvg || "")}">`;
+  try { host = new URL(href).hostname; } catch { return []; }
+  if (!host) return [];
+  // direct from the site first (no third party), Google as backup
+  return [
+    `https://${host}/favicon.ico`,
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`,
+  ];
+}
+
+function faviconTag(url, fallbackSvg) {
+  const sources = faviconSources(url);
+  if (!sources.length) return "";
+  return `<img class="favicon" src="${esc(sources[0])}" alt="" loading="lazy" data-used="0" data-sources='${esc(JSON.stringify(sources))}' data-fallback="${esc(fallbackSvg || "")}">`;
 }
 
 function siteFaviconTag(p) {
   return faviconTag(p.build_url, ICONS.globe) || faviconTag(p.preview_url, ICONS.globe);
 }
 
-/* broken favicon images fall back to their button's icon (or hide) */
+/* failed favicon: try the next source, then the button's fallback icon */
 document.addEventListener("error", (e) => {
   const img = e.target;
   if (!img || !img.classList || !img.classList.contains("favicon")) return;
+  let sources = [];
+  try { sources = JSON.parse(img.dataset.sources || "[]"); } catch { sources = []; }
+  const used = parseInt(img.dataset.used || "0", 10);
+  const next = sources[used + 1];
+  if (next) {
+    img.dataset.used = String(used + 1);
+    img.src = next;
+    return;
+  }
   if (img.dataset.fallback) {
     const span = document.createElement("span");
     span.className = "favicon-fallback";
@@ -802,7 +820,8 @@ function bindEvents() {
   });
 
   $("#grid").addEventListener("click", (e) => {
-    const link = e.target.closest("a.btn-preview, a.btn-builder, a.gh-mini");
+    // GitHub always opens in the default browser — it refuses to be embedded
+    const link = e.target.closest("a.btn-preview, a.btn-builder");
     if (link && state.embed.open && state.embed.linksHere) {
       e.preventDefault();
       openEmbed(link.href);
