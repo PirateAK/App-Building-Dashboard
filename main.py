@@ -53,7 +53,31 @@ SEED_PROJECT = {
 }
 
 
+def _database_file_url() -> Optional[str]:
+    """Optional database.txt next to the exe (or in the working folder):
+    first line = a database connection string. Lets the desktop exe
+    point at the cloud database instead of a local file."""
+    candidates = []
+    if getattr(sys, "frozen", False):
+        candidates.append(os.path.join(os.path.dirname(sys.executable), "database.txt"))
+    candidates.append(os.path.join(os.getcwd(), "database.txt"))
+    for path in candidates:
+        try:
+            if os.path.isfile(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    value = f.read().strip()
+                    if value:
+                        return value
+        except Exception:
+            pass
+    return None
+
+
 def database_url() -> str:
+    file_url = _database_file_url()
+    if file_url:
+        logger.info("Using database URL from database.txt")
+        return file_url
     url = os.environ.get("DB8A54B0DC_DATABASE_URL")
     if url:
         return url

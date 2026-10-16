@@ -7,6 +7,7 @@ just opens the browser and exits.
 
 import multiprocessing
 import socket
+import sys
 import threading
 import webbrowser
 
@@ -33,9 +34,18 @@ def main() -> None:
             pass
         return
 
+    if os.path.isfile("database.txt") or (
+        getattr(sys, "frozen", False)
+        and os.path.isfile(os.path.join(os.path.dirname(sys.executable), "database.txt"))
+    ):
+        data_mode = "cloud database (database.txt)"
+    else:
+        data_mode = "local file (dashboard.db)"
+
     print()
     print("  App Building Dashboard")
     print(f"  Starting at:  {URL}")
+    print(f"  Data: {data_mode}")
     print("  Your browser will open in a few seconds.")
     print("  Keep this window open while using the dashboard.")
     print("  To stop: close this window (or press Ctrl+C).")
