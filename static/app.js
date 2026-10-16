@@ -156,8 +156,7 @@ function renderChips() {
     .map((s, i) => {
       const cls = s === "All" ? "chip-all" : `chip-${s.toLowerCase()}`;
       const active = state.filter === s ? "active" : "";
-      const draggable = s === "All" ? "false" : "true";
-      return `<button class="chip ${cls} ${active}" data-status="${s}" data-idx="${i}" draggable="${draggable}" title="${s === "All" ? "All projects" : "Drag to reorder"}">
+      return `<button class="chip ${cls} ${active}" data-status="${s}" data-idx="${i}" title="${s === "All" ? "All projects" : "Drag to reorder, click to filter"}">
         <span class="led"></span>${s} <b>${counts[s]}</b></button>`;
     })
     .join("");
@@ -722,6 +721,7 @@ function bindEvents() {
   });
 
   $("#statusChips").addEventListener("click", (e) => {
+    if (suppressChipClick) { suppressChipClick = false; return; }
     const chip = e.target.closest(".chip");
     if (!chip) return;
     state.filter = chip.dataset.status;
@@ -729,51 +729,50 @@ function bindEvents() {
     renderGrid();
   });
 
-  // drag-to-reorder status chips
-  let draggedStatus = null;
+  // drag-to-reorder status chips (pointer-based: reliable for mouse on buttons)
+  let chipDrag = null;
+  let suppressChipClick = false;
   const chipsEl = $("#statusChips");
 
-  chipsEl.addEventListener("dragstart", (e) => {
+  chipsEl.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
     const chip = e.target.closest(".chip");
-    if (!chip || chip.dataset.status === "All") { e.preventDefault(); return; }
-    draggedStatus = chip.dataset.status;
-    chip.classList.add("dragging");
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", draggedStatus);
+    if (!chip || chip.dataset.status === "All") return;
+    chipDrag = { status: chip.dataset.status, started: false, x: e.clientX, y: e.clientY };
   });
 
-  chipsEl.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    const chip = e.target.closest(".chip");
+  window.addEventListener("pointermove", (e) => {
+    if (!chipDrag) return;
+    if (!chipDrag.started && Math.hypot(e.clientX - chipDrag.x, e.clientY - chipDrag.y) < 6) return;
+    chipDrag.started = true;
+    const chip = chipsEl.querySelector(`.chip[data-status="${CSS.escape(chipDrag.status)}"]`);
+    if (chip) chip.classList.add("dragging");
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const target = over && over.closest ? over.closest(".chip") : null;
     $$(".chip.drag-over", chipsEl).forEach((c) => c.classList.remove("drag-over"));
-    if (chip && chip.dataset.status !== draggedStatus && chip.dataset.status !== "All") {
-      chip.classList.add("drag-over");
+    if (target && target.dataset.status !== chipDrag.status && target.dataset.status !== "All") {
+      target.classList.add("drag-over");
     }
   });
 
-  chipsEl.addEventListener("dragleave", (e) => {
-    const chip = e.target.closest(".chip");
-    if (chip) chip.classList.remove("drag-over");
-  });
-
-  chipsEl.addEventListener("drop", (e) => {
-    e.preventDefault();
-    const chip = e.target.closest(".chip");
-    $$(".chip.drag-over", chipsEl).forEach((c) => c.classList.remove("drag-over"));
-    if (!chip || !draggedStatus || chip.dataset.status === "All" || chip.dataset.status === draggedStatus) return;
-    const order = orderedStatuses();
-    order.splice(order.indexOf(draggedStatus), 1);
-    order.splice(order.indexOf(chip.dataset.status), 0, draggedStatus);
-    state.chipOrder = order;
-    saveChipOrder();
-    syncChipMode();
-    renderChips();
-  });
-
-  chipsEl.addEventListener("dragend", () => {
-    draggedStatus = null;
+  window.addEventListener("pointerup", (e) => {
+    if (!chipDrag) return;
+    const drag = chipDrag;
+    chipDrag = null;
     $$(".chip", chipsEl).forEach((c) => c.classList.remove("dragging", "drag-over"));
+    if (!drag.started) return; // plain click — the click handler filters
+    suppressChipClick = true;
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const target = over && over.closest ? over.closest(".chip") : null;
+    if (target && target.dataset.status && target.dataset.status !== "All" && target.dataset.status !== drag.status) {
+      const order = orderedStatuses();
+      order.splice(order.indexOf(drag.status), 1);
+      order.splice(order.indexOf(target.dataset.status), 0, drag.status);
+      state.chipOrder = order;
+      saveChipOrder();
+      syncChipMode();
+      renderChips();
+    }
   });
 
   $("#chipMode").addEventListener("change", (e) => {

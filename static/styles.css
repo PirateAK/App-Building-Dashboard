@@ -635,9 +635,11 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
 .mini-all { min-height: 38px; padding: 8px 12px; font-size: 10.5px; }
 
-.chip[draggable="true"] { cursor: grab; }
+.chips { user-select: none; -webkit-user-select: none; }
 
-.chip[draggable="true"]:active { cursor: grabbing; }
+.chips .chip { cursor: grab; }
+
+.chips .chip[data-status="All"] { cursor: pointer; }
 
 .chip.dragging { opacity: 0.35; }
 
