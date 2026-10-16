@@ -482,6 +482,14 @@ button { font: inherit; color: inherit; }
 
 .icon-btn.danger:hover { border-color: var(--danger); color: var(--danger); background: rgba(228, 96, 76, 0.08); }
 
+.icon-btn.run { color: var(--launched); border-color: color-mix(in srgb, var(--launched) 35%, transparent); }
+
+.icon-btn.run:hover {
+  border-color: var(--launched);
+  color: var(--on-amber);
+  background: linear-gradient(135deg, var(--launched), #2fbf7d);
+}
+
 .icon-btn.small { width: 30px; height: 30px; border-radius: 8px; }
 
 .icon-btn.small svg { width: 13px; height: 13px; }

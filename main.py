@@ -2,6 +2,7 @@
 
 import logging
 import os
+import subprocess
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -79,6 +80,7 @@ class Project(Base):
     logins_text: Mapped[str] = mapped_column(Text, default="")
     credits_left: Mapped[Optional[int]] = mapped_column(nullable=True)
     refill_url: Mapped[str] = mapped_column(Text, default="")
+    launch_cmd: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -121,6 +123,7 @@ class ProjectIn(BaseModel):
     logins_text: str = ""
     credits_left: Optional[int] = Field(default=None, ge=0)
     refill_url: str = ""
+    launch_cmd: str = ""
 
 
 class NoteIn(BaseModel):
@@ -178,6 +181,7 @@ def project_dict(project: Project) -> dict:
         "logins_text": project.logins_text,
         "credits_left": project.credits_left,
         "refill_url": project.refill_url,
+        "launch_cmd": project.launch_cmd,
         "created_at": iso(project.created_at),
         "last_note_at": iso(last_note_at),
         "note_count": len(notes),
@@ -237,6 +241,11 @@ def create_app(static_dir: str) -> FastAPI:
                     text("ALTER TABLE projects ADD COLUMN refill_url TEXT DEFAULT ''")
                 )
                 logger.info("Added projects.refill_url column")
+            if "launch_cmd" not in cols:
+                conn.execute(
+                    text("ALTER TABLE projects ADD COLUMN launch_cmd TEXT DEFAULT ''")
+                )
+                logger.info("Added projects.launch_cmd column")
             # Remove the abandoned encrypted-vault tables (were unused).
             conn.execute(text("DROP TABLE IF EXISTS logins"))
             conn.execute(text("DROP TABLE IF EXISTS vault"))
@@ -296,6 +305,7 @@ def create_app(static_dir: str) -> FastAPI:
                 logins_text=data.logins_text.strip(),
                 credits_left=data.credits_left,
                 refill_url=normalize_url(data.refill_url),
+                launch_cmd=(data.launch_cmd or "").strip(),
             )
             session.add(project)
             session.commit()
@@ -318,6 +328,7 @@ def create_app(static_dir: str) -> FastAPI:
             project.logins_text = data.logins_text.strip()
             project.credits_left = data.credits_left
             project.refill_url = normalize_url(data.refill_url)
+            project.launch_cmd = (data.launch_cmd or "").strip()
             session.commit()
             session.refresh(project)
             return project_dict(project)
@@ -369,6 +380,44 @@ def create_app(static_dir: str) -> FastAPI:
                 raise HTTPException(404, "Note not found")
             session.delete(note)
             session.commit()
+
+    # --- Local launcher (only active on a local copy of the dashboard) --------
+
+    LOCAL_LAUNCH = os.environ.get("DASHBOARD_LOCAL") == "1"
+
+    @app.get("/api/config")
+    def get_config():
+        return {"local_launch": LOCAL_LAUNCH}
+
+    @app.post("/api/launch/{project_id}")
+    def launch_project(project_id: int):
+        if not LOCAL_LAUNCH:
+            raise HTTPException(
+                403, "Launching only works on a local copy of the dashboard"
+            )
+        with Session() as session:
+            project = session.get(Project, project_id)
+            if not project or not (project.launch_cmd or "").strip():
+                raise HTTPException(404, "No local launch command set for this project")
+            path = project.launch_cmd.strip()
+        if not os.path.isfile(path):
+            raise HTTPException(400, f"File not found on this computer: {path}")
+        if not path.lower().endswith((".bat", ".cmd", ".exe", ".sh", ".command")):
+            raise HTTPException(400, "Only .bat, .cmd or .exe files can be launched")
+        cwd = os.path.dirname(path) or None
+        try:
+            if os.name == "nt":
+                # New console window, detached from the dashboard server.
+                subprocess.Popen(
+                    ["cmd", "/c", "start", "", path],
+                    cwd=cwd,
+                    creationflags=subprocess.CREATE_NEW_CONSOLE,
+                )
+            else:
+                subprocess.Popen([path], cwd=cwd)
+        except Exception as exc:
+            raise HTTPException(500, f"Could not launch: {exc}")
+        return {"ok": True, "launched": os.path.basename(path)}
 
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 

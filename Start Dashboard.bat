@@ -2,6 +2,7 @@
 setlocal
 cd /d "%~dp0app"
 title App Building Dashboard
+set "DASHBOARD_LOCAL=1"
 
 where uv >nul 2>nul
 if %errorlevel% neq 0 (

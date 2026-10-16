@@ -14,6 +14,7 @@ const state = {
   journalId: null,
   drawerTab: "journal",
   miniCards: new Set(), // project ids currently minimized (persisted)
+  localLaunch: false, // true only on a local copy with DASHBOARD_LOCAL=1
 };
 
 let currentEntries = []; // parsed login entries shown in the Logins tab
@@ -38,6 +39,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 6-6 6 6"/></svg>',
   chevronDown:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 10 6 6 6-6"/></svg>',
+  play:
+    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a.7.7 0 0 0 1.07.6l10.2-6.5a.7.7 0 0 0 0-1.2L9.07 4.9A.7.7 0 0 0 8 5.5z"/></svg>',
   eye:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff:
@@ -241,6 +244,9 @@ function renderGrid() {
             ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} Open builder ${ICONS.arrow}</a>`
             : ""}
           <button class="btn btn-ghost" data-action="journal">Journal · ${p.note_count}</button>
+          ${state.localLaunch && (p.launch_cmd || "").trim()
+            ? `<button class="icon-btn run" data-action="run" title="Launch on this computer" aria-label="Launch on this computer">${ICONS.play}</button>`
+            : ""}
           <button class="icon-btn" data-action="edit" title="Edit project" aria-label="Edit project">${ICONS.pencil}</button>
           <button class="icon-btn danger" data-action="delete" title="Delete project" aria-label="Delete project">${ICONS.trash}</button>
         </div>
@@ -261,6 +267,7 @@ function openProjectModal(id = null) {
   $("#fGithub").value = p ? p.github_url : "";
   $("#fPreview").value = p ? p.preview_url : "";
   $("#fBuild").value = p ? p.build_url || "" : "";
+  $("#fLaunchCmd").value = p ? p.launch_cmd || "" : "";
   $("#fCredits").value = p && p.credits_left !== null && p.credits_left !== undefined ? p.credits_left : "";
   $("#fRefill").value = p ? p.refill_url || "" : "";
   $("#fLogins").value = p ? p.logins_text || "" : "";
@@ -283,6 +290,7 @@ async function saveProject(e) {
     github_url: normalizeUrlClient($("#fGithub").value),
     preview_url: normalizeUrlClient($("#fPreview").value),
     build_url: normalizeUrlClient($("#fBuild").value),
+    launch_cmd: $("#fLaunchCmd").value.trim(),
     logins_text: $("#fLogins").value.trim(),
     credits_left: creditsRaw === "" ? null : Math.max(0, Math.round(Number(creditsRaw))),
     refill_url: normalizeUrlClient($("#fRefill").value),
@@ -451,6 +459,15 @@ function toggleMini(id) {
   }
 }
 
+async function launchProject(id) {
+  try {
+    const r = await api(`/api/launch/${id}`, { method: "POST" });
+    toast(`Launched ${r.launched}`);
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
 /* ---------- logins tab (plain text, edited in the project window) ---------- */
 
 function parseLogins(text) {
@@ -608,6 +625,7 @@ function bindEvents() {
     if (action === "edit") openProjectModal(id);
     if (action === "delete") deleteProject(id);
     if (action === "toggle-mini") toggleMini(id);
+    if (action === "run") launchProject(id);
   });
 
   $("#closeJournal").innerHTML = ICONS.close;
@@ -723,6 +741,12 @@ function init() {
   ).join("");
   initTheme();
   bindEvents();
+  api("/api/config")
+    .then((c) => {
+      state.localLaunch = !!c.local_launch;
+      if (state.localLaunch) renderGrid(); // show Run buttons
+    })
+    .catch(() => {});
   refresh().catch((err) => {
     toast("Could not load projects — is the server running?");
     console.error(err);

@@ -15,7 +15,7 @@
       if (t) document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="static/styles.css?v=16">
+  <link rel="stylesheet" href="static/styles.css?v=17">
 </head>
 <body>
 
@@ -99,6 +99,10 @@
         <label class="field">
           <span class="field-label">Build site URL</span>
           <input id="fBuild" inputmode="url" placeholder="Where the app gets built — e.g. workshop.ai, Replit, a dev server…">
+        </label>
+        <label class="field">
+          <span class="field-label">Local launch (path to .bat)</span>
+          <input id="fLaunchCmd" placeholder="C:\Apps\MyApp\Start.bat — adds a Run button on this computer">
         </label>
         <div class="row2">
           <label class="field">
@@ -185,6 +189,6 @@
 
   <div id="toast" class="mono" role="status"></div>
 
-  <script src="static/app.js?v=13"></script>
+  <script src="static/app.js?v=14"></script>
 </body>
 </html>
