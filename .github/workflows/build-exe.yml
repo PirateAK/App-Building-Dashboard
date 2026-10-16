@@ -30,7 +30,7 @@ jobs:
       - name: Build EXE
         run: >
           pyinstaller --onefile --clean
-          --name AppBuildingDashboard
+          --name "AppBuildingDashboard-${{ github.ref_name }}"
           --add-data "static;static"
           --hidden-import uvicorn.logging
           --hidden-import uvicorn.loops
@@ -50,10 +50,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AppBuildingDashboard-exe
-          path: dist/AppBuildingDashboard.exe
+          path: dist/AppBuildingDashboard-*.exe
 
       - name: Attach to release (on tags)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/AppBuildingDashboard.exe
+          files: dist/AppBuildingDashboard-*.exe
