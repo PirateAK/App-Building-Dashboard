@@ -543,7 +543,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   flex-wrap: wrap;
   align-items: center;
   padding: 8px 12px;
-  gap: 8px;
+  gap: 6px;
   align-self: start;
 }
 
@@ -554,7 +554,7 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
 .card.mini .proj-name {
   order: 1;
-  flex: 1 1 140px;
+  flex: 1 1 60px;
   min-width: 0;
   font-size: 15px;
   white-space: nowrap;
@@ -582,12 +582,24 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .card.mini .card-actions .btn-preview,
 .card.mini .card-actions .btn-builder {
   flex: 0 0 auto;
-  min-height: 28px;
-  padding: 3px 10px;
-  font-size: 10px;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 9.5px;
 }
 
-.card.mini .card-actions .icon-btn { width: 28px; height: 28px; }
+.card.mini .card-actions .icon-btn { width: 26px; height: 26px; }
+
+.card.mini .card-actions .btn-preview,
+.card.mini .card-actions .btn-builder {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 9.5px;
+}
+
+.card.mini .card-actions .icon-btn { width: 26px; height: 26px; }
+
+.mini-all { min-height: 38px; padding: 8px 12px; font-size: 10.5px; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(14px); }

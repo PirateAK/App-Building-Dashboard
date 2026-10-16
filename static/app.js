@@ -198,8 +198,7 @@ function renderGrid() {
   }
 
   empty.classList.add("hidden");
-  grid.innerHTML = list
-    .map((p, i) => {
+  grid.innerHTML = list    .map((p, i) => {
       const statusLower = p.status.toLowerCase();
       const previewHref = safeHref(p.preview_url);
       const buildHref = safeHref(p.build_url);
@@ -238,10 +237,10 @@ function renderGrid() {
         <div class="card-meta mono">${meta}</div>
         <div class="card-actions">
           ${previewHref
-            ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">Open preview ${ICONS.arrow}</a>`
+            ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
             : `<span class="btn btn-preview is-disabled">No preview yet</span>`}
           ${buildHref
-            ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} Open builder ${ICONS.arrow}</a>`
+            ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} ${isMini ? "Builder" : `Open builder ${ICONS.arrow}`}</a>`
             : ""}
           <button class="btn btn-ghost" data-action="journal">Journal · ${p.note_count}</button>
           ${state.localLaunch && (p.launch_cmd || "").trim()
@@ -253,6 +252,7 @@ function renderGrid() {
       </article>`;
     })
     .join("");
+  updateMiniAllBtn();
 }
 
 /* ---------- project modal ---------- */
@@ -443,10 +443,21 @@ async function saveNoteEdit(noteId, noteEl) {
   }
 }
 
+function saveMiniCards() {
+  try { localStorage.setItem("abd_mini_cards", JSON.stringify([...state.miniCards])); } catch { /* private mode */ }
+}
+
+function updateMiniAllBtn() {
+  const btn = $("#miniAllBtn");
+  if (!btn) return;
+  const allMini = state.projects.length > 0 && state.projects.every((p) => state.miniCards.has(p.id));
+  btn.textContent = allMini ? "Expand all" : "Minimize all";
+}
+
 function toggleMini(id) {
   const mini = !state.miniCards.has(id);
   if (mini) state.miniCards.add(id); else state.miniCards.delete(id);
-  try { localStorage.setItem("abd_mini_cards", JSON.stringify([...state.miniCards])); } catch { /* private mode */ }
+  saveMiniCards();
   // Update in place — avoids re-animating the whole grid.
   const card = $(`.card[data-id="${id}"]`);
   if (card) {
@@ -456,7 +467,21 @@ function toggleMini(id) {
       btn.innerHTML = mini ? ICONS.chevronDown : ICONS.chevronUp;
       btn.title = mini ? "Expand card" : "Minimize card";
     }
+    const pb = $(".btn-preview", card);
+    if (pb && !pb.classList.contains("is-disabled")) {
+      pb.innerHTML = `${mini ? "Preview" : "Open preview"} ${ICONS.arrow}`;
+    }
+    const bb = $(".btn-builder", card);
+    if (bb) bb.innerHTML = `${ICONS.wrench} ${mini ? "Builder" : `Open builder ${ICONS.arrow}`}`;
   }
+  updateMiniAllBtn();
+}
+
+function toggleMiniAll() {
+  const allMini = state.projects.length > 0 && state.projects.every((p) => state.miniCards.has(p.id));
+  state.miniCards = allMini ? new Set() : new Set(state.projects.map((p) => p.id));
+  saveMiniCards();
+  renderGrid();
 }
 
 async function launchProject(id) {
@@ -644,6 +669,8 @@ function bindEvents() {
     if (tab) setDrawerTab(tab.dataset.tab);
   });
   $("#loginsContent").addEventListener("click", handleLoginsClick);
+
+  $("#miniAllBtn").addEventListener("click", toggleMiniAll);
 
   $("#closeAbout").innerHTML = ICONS.close;
   $("#aboutBtn").addEventListener("click", () =>
