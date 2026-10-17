@@ -580,10 +580,14 @@ function syncEmbedUI() {
   $("#embedUrl").textContent = state.embed.url || "about:blank";
   $("#embedExternal").href = state.embed.url || "#";
   const frame = $("#embedFrame");
-  if (state.embed.url && frame.src !== state.embed.url) {
-    frame.src = state.embed.url;
+  if (state.embed.url) {
+    const proxied = "/proxy?url=" + encodeURIComponent(state.embed.url);
+    if (!frame.src.endsWith(encodeURIComponent(state.embed.url))) {
+      frame.src = proxied;
+    }
     $("#embedEmpty").classList.add("hidden");
-  } else if (!state.embed.url) {
+  } else {
+    frame.removeAttribute("src");
     $("#embedEmpty").classList.remove("hidden");
   }
   $("#embedBtn").textContent = state.embed.open ? "Close browser" : "Browser";

@@ -3,12 +3,17 @@
 import logging
 import os
 import re
+import socket
 import subprocess
 import sys
+import ipaddress
+import urllib.parse
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+import httpx
+
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -442,6 +447,100 @@ def create_app(static_dir: str) -> FastAPI:
     # Always enabled for the packaged desktop exe; flag-gated for web copies.
 
     LOCAL_LAUNCH = os.environ.get("DASHBOARD_LOCAL") == "1" or getattr(sys, "frozen", False)
+
+    # --- Embedded-page proxy ---------------------------------------------------
+    # Fetches a page, strips the "don't embed me" headers, rewrites relative
+    # links to absolute, and serves it so the panel iframe can display sites
+    # that would otherwise refuse to be framed.
+
+    PROXY_UA = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+    PROXY_MAX_BYTES = 8 * 1024 * 1024
+
+    def _host_allows_proxy(hostname: str, allow_private: bool) -> bool:
+        """SSRF guard for the PUBLIC site: private/local addresses are blocked.
+        The desktop exe (runs on the owner's machine only) allows them, since
+        previewing local apps is the whole point there."""
+        if allow_private:
+            return True
+        try:
+            infos = socket.getaddrinfo(hostname, None)
+        except Exception:
+            return False
+        for info in infos:
+            try:
+                ip = ipaddress.ip_address(info[4][0])
+            except ValueError:
+                return False
+            if (
+                ip.is_private
+                or ip.is_loopback
+                or ip.is_link_local
+                or ip.is_reserved
+                or ip.is_multicast
+                or ip.is_unspecified
+            ):
+                return False
+        return True
+
+    def _rewrite_html(html: str, base_url: str) -> str:
+        """Best-effort: make relative links absolute so the framed page loads
+        its assets from the original site."""
+
+        def fix(match: "re.Match[str]") -> str:
+            attr, quote, value = match.group(1), match.group(2), match.group(3)
+            lowered = value.strip().lower()
+            if lowered.startswith(("#", "data:", "mailto:", "javascript:", "about:")):
+                return match.group(0)
+            absolute = urllib.parse.urljoin(base_url, value.strip())
+            return f'{attr.lower()}={quote}{absolute}{quote}'
+
+        html = re.sub(
+            r'\b(src|href|action)\s*=\s*(["\'])(.*?)\2',
+            fix,
+            html,
+            flags=re.I,
+        )
+        # CSP can also be declared inside the page itself.
+        html = re.sub(
+            r"<meta[^>]+http-equiv\s*=\s*[\"']content-security-policy[\"'][^>]*>",
+            "",
+            html,
+            flags=re.I,
+        )
+        return html
+
+    @app.get("/proxy")
+    def proxy_page(url: str):
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https"):
+            raise HTTPException(400, "Only http(s) pages can be proxied")
+        if parsed.username or parsed.password:
+            raise HTTPException(400, " URLs with credentials cannot be proxied")
+        hostname = parsed.hostname or ""
+        if not hostname or not _host_allows_proxy(hostname, LOCAL_LAUNCH):
+            raise HTTPException(403, "This address cannot be proxied")
+        headers = {
+            "User-Agent": PROXY_UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+        try:
+            resp = httpx.get(
+                url, headers=headers, follow_redirects=True, timeout=15.0
+            )
+        except Exception as exc:
+            raise HTTPException(502, f"Could not fetch the page: {exc}")
+        if len(resp.content) > PROXY_MAX_BYTES:
+            raise HTTPException(502, "Page too large to display here")
+        ctype = resp.headers.get("content-type", "text/html")
+        if "text/html" not in ctype.lower():
+            return Response(content=resp.content, media_type=ctype)
+        final_url = str(resp.url)
+        html = _rewrite_html(resp.text, final_url)
+        return Response(content=html, media_type="text/html")
 
     @app.get("/api/config")
     def get_config():
