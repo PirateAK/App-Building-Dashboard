@@ -557,6 +557,25 @@ def create_app(static_dir: str) -> FastAPI:
             resp = httpx.get(
                 url, headers=headers, follow_redirects=True, timeout=15.0
             )
+        except httpx.ConnectError as exc:
+            # App on this machine isn't running — friendly waiting page
+            # that reloads itself every few seconds until it's up.
+            safe_url = urllib.parse.quote(url)
+            html = f"""<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="refresh" content="5">
+<style>body{{background:#15110d;color:#f1e9dc;font-family:system-ui,sans-serif;
+display:flex;align-items:center;justify-content:center;height:100vh;margin:0}}
+.box{{text-align:center;max-width:520px;padding:30px}}
+.dot{{width:14px;height:14px;border-radius:50%;background:#f5a62b;display:inline-block;
+animation:pulse 1.2s ease-in-out infinite}} @keyframes pulse{{0%,100%{{opacity:.3}}50%{{opacity:1}}}}
+h1{{font-size:20px;font-weight:600}} p{{color:#a2947f;line-height:1.6;font-size:15px}}
+code{{background:#272019;padding:2px 7px;border-radius:5px;color:#ffc163}}</style></head>
+<body><div class="box"><span class="dot"></span>
+<h1>This app isn&rsquo;t running yet</h1>
+<p>Click <b>&#9654; Run</b> on its card in the dashboard, then give it a few seconds.<br>
+This panel will connect automatically.</p>
+<p style="font-size:12px;color:#6f6454">{safe_url}</p></div></body></html>"""
+            return Response(content=html, media_type="text/html")
         except Exception as exc:
             raise HTTPException(502, f"Could not fetch the page: {exc}")
         if len(resp.content) > PROXY_MAX_BYTES:
