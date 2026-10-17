@@ -519,7 +519,8 @@ function faviconSources(url) {
   if (!href) return [];
   let host = "";
   try { host = new URL(href).hostname; } catch { return []; }
-  if (!host) return [];
+  // "c", "localhost" etc. are machine names, not websites
+  if (!host || (!host.includes(".") && host !== "localhost")) return [];
   // direct from the site first (no third party), Google as backup
   return [
     `https://${host}/favicon.ico`,

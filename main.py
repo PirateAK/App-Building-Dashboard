@@ -175,6 +175,18 @@ def looks_like_windows_path(value: str) -> bool:
     return bool(re.match(r"^[A-Za-z]:[\\/]", value)) or value.startswith("\\\\")
 
 
+def _redirect_local_paths(build: str, preview: str, refill: str, launch: str):
+    """If a local file path was typed into a URL field, turn it into the
+    project's launch command (if none is set) and clear the URL field."""
+    values = {"build_url": build, "preview_url": preview, "refill_url": refill}
+    for field, value in values.items():
+        if value and looks_like_windows_path(value):
+            if field != "refill_url" and not launch:
+                launch = value
+            values[field] = ""
+    return values["build_url"], values["preview_url"], values["refill_url"], launch
+
+
 def as_utc(dt: Optional[datetime]) -> Optional[datetime]:
     if dt is None:
         return None
@@ -285,20 +297,28 @@ def create_app(static_dir: str) -> FastAPI:
             conn.execute(text("DROP TABLE IF EXISTS logins"))
             conn.execute(text("DROP TABLE IF EXISTS vault"))
 
-    # Heal entries where a local file path was typed into Build site URL.
+    # Heal entries where a local file path was typed into a URL field.
     with Session() as session:
         healed = 0
         for p in session.scalars(select(Project)).all():
-            bu = (p.build_url or "").strip()
-            if bu.lower().startswith("https://") and looks_like_windows_path(bu[8:]):
-                raw = bu[8:]
-                if not (p.launch_cmd or "").strip():
-                    p.launch_cmd = raw
-                p.build_url = ""
+            fixed = False
+            for field in ("build_url", "preview_url", "refill_url"):
+                value = (getattr(p, field) or "").strip()
+                raw = None
+                if value.lower().startswith("https://") and looks_like_windows_path(value[8:]):
+                    raw = value[8:]
+                elif looks_like_windows_path(value):
+                    raw = value
+                if raw is not None:
+                    if field != "refill_url" and not (p.launch_cmd or "").strip():
+                        p.launch_cmd = raw
+                    setattr(p, field, "")
+                    fixed = True
+            if fixed:
                 healed += 1
         if healed:
             session.commit()
-            logger.info("Moved %d local path(s) from build_url to launch_cmd", healed)
+            logger.info("Moved %d local path(s) out of URL fields", healed)
 
     # Seed on first run only.
     with Session() as session:
@@ -344,23 +364,23 @@ def create_app(static_dir: str) -> FastAPI:
     @app.post("/api/projects", status_code=201)
     def create_project(data: ProjectIn):
         status = validate_status(data.status)
-        raw_build = (data.build_url or "").strip()
-        launch = (data.launch_cmd or "").strip()
-        if looks_like_windows_path(raw_build):
-            if not launch:
-                launch = raw_build
-            raw_build = ""
+        build, preview, refill, launch = _redirect_local_paths(
+            (data.build_url or "").strip(),
+            (data.preview_url or "").strip(),
+            (data.refill_url or "").strip(),
+            (data.launch_cmd or "").strip(),
+        )
         with Session() as session:
             project = Project(
                 name=data.name.strip(),
                 pitch=data.pitch.strip(),
                 status=status,
                 github_url=normalize_url(data.github_url),
-                preview_url=normalize_url(data.preview_url),
-                build_url=normalize_url(raw_build),
+                preview_url=normalize_url(preview),
+                build_url=normalize_url(build),
                 logins_text=data.logins_text.strip(),
                 credits_left=data.credits_left,
-                refill_url=normalize_url(data.refill_url),
+                refill_url=normalize_url(refill),
                 launch_cmd=launch,
             )
             session.add(project)
@@ -371,12 +391,12 @@ def create_app(static_dir: str) -> FastAPI:
     @app.put("/api/projects/{project_id}")
     def update_project(project_id: int, data: ProjectIn):
         status = validate_status(data.status)
-        raw_build = (data.build_url or "").strip()
-        launch = (data.launch_cmd or "").strip()
-        if looks_like_windows_path(raw_build):
-            if not launch:
-                launch = raw_build
-            raw_build = ""
+        build, preview, refill, launch = _redirect_local_paths(
+            (data.build_url or "").strip(),
+            (data.preview_url or "").strip(),
+            (data.refill_url or "").strip(),
+            (data.launch_cmd or "").strip(),
+        )
         with Session() as session:
             project = session.get(Project, project_id)
             if not project:
@@ -385,11 +405,11 @@ def create_app(static_dir: str) -> FastAPI:
             project.pitch = data.pitch.strip()
             project.status = status
             project.github_url = normalize_url(data.github_url)
-            project.preview_url = normalize_url(data.preview_url)
-            project.build_url = normalize_url(raw_build)
+            project.preview_url = normalize_url(preview)
+            project.build_url = normalize_url(build)
             project.logins_text = data.logins_text.strip()
             project.credits_left = data.credits_left
-            project.refill_url = normalize_url(data.refill_url)
+            project.refill_url = normalize_url(refill)
             project.launch_cmd = launch
             session.commit()
             session.refresh(project)
@@ -520,7 +540,13 @@ def create_app(static_dir: str) -> FastAPI:
         if parsed.username or parsed.password:
             raise HTTPException(400, " URLs with credentials cannot be proxied")
         hostname = parsed.hostname or ""
-        if not hostname or not _host_allows_proxy(hostname, LOCAL_LAUNCH):
+        if not hostname:
+            raise HTTPException(400, "No address to fetch")
+        # A "hostname" without a dot is a machine name, not a website
+        # (e.g. a Windows drive letter from a pasted file path).
+        if "." not in hostname and not (hostname == "localhost" and LOCAL_LAUNCH):
+            raise HTTPException(400, "That doesn't look like a web address")
+        if not _host_allows_proxy(hostname, LOCAL_LAUNCH):
             raise HTTPException(403, "This address cannot be proxied")
         headers = {
             "User-Agent": PROXY_UA,
