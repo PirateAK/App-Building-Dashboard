@@ -547,7 +547,23 @@ def create_app(static_dir: str) -> FastAPI:
         if "." not in hostname and not (hostname == "localhost" and LOCAL_LAUNCH):
             raise HTTPException(400, "That doesn't look like a web address")
         if not _host_allows_proxy(hostname, LOCAL_LAUNCH):
-            raise HTTPException(403, "This address cannot be proxied")
+            # localhost / private addresses only exist on someone's own
+            # computer — explain instead of a cryptic refusal.
+            html = """<!doctype html><html><head><meta charset="utf-8">
+<style>body{background:#15110d;color:#f1e9dc;font-family:system-ui,sans-serif;
+display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
+.box{text-align:center;max-width:540px;padding:30px}
+h1{font-size:20px;font-weight:600} p{color:#a2947f;line-height:1.6;font-size:15px}
+code{background:#272019;padding:2px 7px;border-radius:5px;color:#ffc163}</style></head>
+<body><div class="box"><h1>This page lives on a private computer</h1>
+<p>The address <b>"""
+            html += urllib.parse.quote(url)
+            html += """</b> points at someone&rsquo;s own machine (like <code>localhost</code>),<br>
+so it only opens in the <b>desktop dashboard app</b> on that computer &mdash;<br>
+not on this public website.</p>
+<p style="font-size:13px;color:#6f6454">If that computer is yours: open the dashboard exe there and click Preview.</p>
+</div></body></html>"""
+            return Response(content=html, media_type="text/html")
         headers = {
             "User-Agent": PROXY_UA,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
