@@ -824,8 +824,10 @@ function bindEvents() {
   });
 
   $("#grid").addEventListener("click", (e) => {
-    // GitHub always opens in the default browser — it refuses to be embedded
-    const link = e.target.closest("a.btn-preview, a.btn-builder");
+    // Preview links can load in the panel; Builder and GitHub links always
+    // open in the default browser — builder sites need logins/scripts that
+    // break inside an embedded frame.
+    const link = e.target.closest("a.btn-preview");
     if (link && state.embed.open && state.embed.linksHere) {
       e.preventDefault();
       openEmbed(link.href);
