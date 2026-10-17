@@ -112,6 +112,7 @@ class Project(Base):
     credits_left: Mapped[Optional[int]] = mapped_column(nullable=True)
     refill_url: Mapped[str] = mapped_column(Text, default="")
     launch_cmd: Mapped[str] = mapped_column(Text, default="")
+    preview_newtab: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -155,6 +156,7 @@ class ProjectIn(BaseModel):
     credits_left: Optional[int] = Field(default=None, ge=0)
     refill_url: str = ""
     launch_cmd: str = ""
+    preview_newtab: bool = False
 
 
 class NoteIn(BaseModel):
@@ -229,6 +231,7 @@ def project_dict(project: Project) -> dict:
         "credits_left": project.credits_left,
         "refill_url": project.refill_url,
         "launch_cmd": project.launch_cmd,
+        "preview_newtab": bool(project.preview_newtab),
         "created_at": iso(project.created_at),
         "last_note_at": iso(last_note_at),
         "note_count": len(notes),
@@ -293,6 +296,11 @@ def create_app(static_dir: str) -> FastAPI:
                     text("ALTER TABLE projects ADD COLUMN launch_cmd TEXT DEFAULT ''")
                 )
                 logger.info("Added projects.launch_cmd column")
+            if "preview_newtab" not in cols:
+                conn.execute(
+                    text("ALTER TABLE projects ADD COLUMN preview_newtab INTEGER DEFAULT 0")
+                )
+                logger.info("Added projects.preview_newtab column")
             # Remove the abandoned encrypted-vault tables (were unused).
             conn.execute(text("DROP TABLE IF EXISTS logins"))
             conn.execute(text("DROP TABLE IF EXISTS vault"))
@@ -382,6 +390,7 @@ def create_app(static_dir: str) -> FastAPI:
                 credits_left=data.credits_left,
                 refill_url=normalize_url(refill),
                 launch_cmd=launch,
+                preview_newtab=1 if data.preview_newtab else 0,
             )
             session.add(project)
             session.commit()
@@ -411,6 +420,7 @@ def create_app(static_dir: str) -> FastAPI:
             project.credits_left = data.credits_left
             project.refill_url = normalize_url(refill)
             project.launch_cmd = launch
+            project.preview_newtab = 1 if data.preview_newtab else 0
             session.commit()
             session.refresh(project)
             return project_dict(project)

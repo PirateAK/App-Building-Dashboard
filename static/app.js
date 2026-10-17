@@ -258,7 +258,7 @@ function renderGrid() {
         <div class="card-meta mono">${meta}</div>
         <div class="card-actions">
           ${previewHref
-            ? `<a class="btn btn-preview" href="${esc(previewHref)}" target="_blank" rel="noopener">${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
+            ? `<a class="btn btn-preview${p.preview_newtab ? " newtab" : ""}" href="${esc(previewHref)}" target="_blank" rel="noopener">${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
             : `<span class="btn btn-preview is-disabled">No preview yet</span>`}
           ${buildHref
             ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} ${isMini ? "Builder" : `Open builder ${ICONS.arrow}`}</a>`
@@ -288,6 +288,7 @@ function openProjectModal(id = null) {
   $("#fGithub").value = p ? p.github_url : "";
   $("#fPreview").value = p ? p.preview_url : "";
   $("#fBuild").value = p ? p.build_url || "" : "";
+  $("#fPreviewNewtab").checked = !!(p && p.preview_newtab);
   $("#fLaunchCmd").value = p ? p.launch_cmd || "" : "";
   $("#fCredits").value = p && p.credits_left !== null && p.credits_left !== undefined ? p.credits_left : "";
   $("#fRefill").value = p ? p.refill_url || "" : "";
@@ -311,6 +312,7 @@ async function saveProject(e) {
     github_url: normalizeUrlClient($("#fGithub").value),
     preview_url: normalizeUrlClient($("#fPreview").value),
     build_url: $("#fBuild").value.trim(), // raw: server detects local paths
+    preview_newtab: $("#fPreviewNewtab").checked,
     launch_cmd: $("#fLaunchCmd").value.trim(),
     logins_text: $("#fLogins").value.trim(),
     credits_left: creditsRaw === "" ? null : Math.max(0, Math.round(Number(creditsRaw))),
@@ -825,10 +827,10 @@ function bindEvents() {
   });
 
   $("#grid").addEventListener("click", (e) => {
-    // Preview links can load in the panel; Builder and GitHub links always
-    // open in the default browser — builder sites need logins/scripts that
-    // break inside an embedded frame.
-    const link = e.target.closest("a.btn-preview");
+    // Preview links can load in the panel; cards flagged "new tab" (games,
+    // full-screen apps) plus Builder and GitHub links always open in the
+    // default browser — those need logins/scripts an embedded frame can't give.
+    const link = e.target.closest("a.btn-preview:not(.newtab)");
     if (link && state.embed.open && state.embed.linksHere) {
       e.preventDefault();
       openEmbed(link.href);
