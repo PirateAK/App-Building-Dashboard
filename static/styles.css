@@ -1,3 +1,10 @@
+/* API monitor is local-only: hidden everywhere else (hosted site). */
+html:not(.local-monitor) [data-action="apis"],
+html:not(.local-monitor) [data-tab="apis"],
+html:not(.local-monitor) .api-pill,
+html:not(.local-monitor) #apiPane,
+html:not(.local-monitor) #refreshApisBtn { display: none !important; }
+
 /* ============================================================
    App Building Dashboard — "The Workbench"
    Dark warm industrial theme · amber accent · mono metadata

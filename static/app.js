@@ -1413,6 +1413,8 @@ async function init() {
   api("/api/config")
     .then((c) => {
       state.localLaunch = !!c.local_launch;
+      // API monitor UI is only shown (and its routes only callable) on the local copy.
+      document.documentElement.classList.toggle("local-monitor", state.localLaunch);
       if (state.localLaunch) renderGrid(); // show Run buttons
     })
     .catch(() => {});

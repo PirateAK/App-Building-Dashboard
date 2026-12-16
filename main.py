@@ -398,6 +398,13 @@ def refresh_connection(connection: ApiConnection, session) -> bool:
 # --- App factory ------------------------------------------------------------
 
 
+def _require_local_monitor() -> None:
+    """API keys live only on a local copy (DASHBOARD_LOCAL=1 or the exe).
+    The hosted site must never store, show, or use provider keys."""
+    if not (os.environ.get("DASHBOARD_LOCAL") == "1" or getattr(sys, "frozen", False)):
+        raise HTTPException(403, "API monitor is only available on the local copy.")
+
+
 def create_app(static_dir: str) -> FastAPI:
     url = database_url()
     engine_kwargs = {"pool_pre_ping": True} if url.startswith("postgresql") else {}
@@ -624,10 +631,12 @@ def create_app(static_dir: str) -> FastAPI:
 
     @app.get("/api/providers")
     def list_providers():
+        _require_local_monitor()
         return api_monitor.provider_metadata()
 
     @app.get("/api/connections")
     def list_connections():
+        _require_local_monitor()
         with Session() as session:
             connections = session.scalars(
                 select(ApiConnection).order_by(
@@ -638,6 +647,7 @@ def create_app(static_dir: str) -> FastAPI:
 
     @app.post("/api/projects/{project_id}/connections", status_code=201)
     def create_connection(project_id: int, data: ApiConnectionIn):
+        _require_local_monitor()
         with Session() as session:
             project = session.get(Project, project_id)
             if not project:
@@ -674,6 +684,7 @@ def create_app(static_dir: str) -> FastAPI:
 
     @app.put("/api/connections/{connection_id}")
     def update_connection(connection_id: int, data: ApiConnectionIn):
+        _require_local_monitor()
         with Session() as session:
             connection = session.get(ApiConnection, connection_id)
             if not connection:
@@ -714,6 +725,7 @@ def create_app(static_dir: str) -> FastAPI:
 
     @app.delete("/api/connections/{connection_id}", status_code=204)
     def delete_connection(connection_id: int):
+        _require_local_monitor()
         with Session() as session:
             connection = session.get(ApiConnection, connection_id)
             if not connection:
@@ -723,6 +735,7 @@ def create_app(static_dir: str) -> FastAPI:
 
     @app.post("/api/connections/{connection_id}/refresh")
     def refresh_one_connection(connection_id: int):
+        _require_local_monitor()
         with Session() as session:
             connection = session.get(ApiConnection, connection_id)
             if not connection:
@@ -732,6 +745,7 @@ def create_app(static_dir: str) -> FastAPI:
 
     @app.post("/api/projects/{project_id}/connections/refresh")
     def refresh_project_connections(project_id: int):
+        _require_local_monitor()
         with Session() as session:
             project = session.get(Project, project_id)
             if not project:
@@ -747,6 +761,7 @@ def create_app(static_dir: str) -> FastAPI:
 
     @app.post("/api/connections/refresh-stale")
     def refresh_stale_connections():
+        _require_local_monitor()
         cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
         with Session() as session:
             connections = session.scalars(
