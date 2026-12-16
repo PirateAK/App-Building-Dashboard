@@ -15,7 +15,7 @@
       if (t) document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="static/styles.css?v=28">
+  <link rel="stylesheet" href="static/styles.css?v=29">
 </head>
 <body>
 
@@ -147,7 +147,7 @@
           <span class="field-label">Credits refill URL</span>
           <input id="fRefill" inputmode="url" placeholder="Link to top up credits">
         </label>
-        <label class="field field-wide">
+        <label class="field field-wide local-only">
           <span class="field-label">Logins &amp; keys</span>
           <textarea id="fLogins" rows="3" placeholder="One per line, for example:&#10;Stripe dashboard: pirate@ak.dev / hunter2&#10;Neon DB: postgresql://…&#10;Vercel token: vercel_…"></textarea>
           <span class="field-hint mono">Plain text — this dashboard is just for you. One login per line keeps the copy buttons tidy.</span>
@@ -172,7 +172,7 @@
       </header>
       <nav class="drawer-tabs" id="drawerTabs">
         <button type="button" class="drawer-tab active" data-tab="journal">Journal · <b id="tabJournalCount">0</b></button>
-        <button type="button" class="drawer-tab" data-tab="logins">Logins · <b id="tabLoginsCount">0</b></button>
+        <button type="button" class="drawer-tab local-only" data-tab="logins">Logins · <b id="tabLoginsCount">0</b></button>
         <button type="button" class="drawer-tab" data-tab="apis">APIs · <b id="tabApisCount">0</b></button>
       </nav>
       <div class="drawer-pane" id="journalPane">

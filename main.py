@@ -277,7 +277,7 @@ def project_dict(project: Project) -> dict:
         reverse=True,
     )
     last_note_at = notes[0].created_at if notes else None
-    return {
+    data = {
         "id": project.id,
         "name": project.name,
         "pitch": project.pitch,
@@ -285,7 +285,6 @@ def project_dict(project: Project) -> dict:
         "github_url": project.github_url,
         "preview_url": project.preview_url,
         "build_url": project.build_url,
-        "logins_text": project.logins_text,
         "credits_left": project.credits_left,
         "refill_url": project.refill_url,
         "launch_cmd": project.launch_cmd,
@@ -295,6 +294,10 @@ def project_dict(project: Project) -> dict:
         "note_count": len(notes),
         "notes": [note_dict(n) for n in notes],
     }
+    # Logins are plaintext: only ever sent to a local copy, never the hosted site.
+    if _is_local_copy():
+        data["logins_text"] = project.logins_text
+    return data
 
 
 def validate_status(status: str) -> str:
@@ -398,10 +401,15 @@ def refresh_connection(connection: ApiConnection, session) -> bool:
 # --- App factory ------------------------------------------------------------
 
 
+def _is_local_copy() -> bool:
+    """True only on a local copy (DASHBOARD_LOCAL=1 or the packaged exe)."""
+    return os.environ.get("DASHBOARD_LOCAL") == "1" or getattr(sys, "frozen", False)
+
+
 def _require_local_monitor() -> None:
-    """API keys live only on a local copy (DASHBOARD_LOCAL=1 or the exe).
-    The hosted site must never store, show, or use provider keys."""
-    if not (os.environ.get("DASHBOARD_LOCAL") == "1" or getattr(sys, "frozen", False)):
+    """API keys live only on a local copy. The hosted site must never store,
+    show, or use provider keys."""
+    if not _is_local_copy():
         raise HTTPException(403, "API monitor is only available on the local copy.")
 
 
@@ -540,7 +548,7 @@ def create_app(static_dir: str) -> FastAPI:
                 github_url=normalize_url(data.github_url),
                 preview_url=normalize_url(preview),
                 build_url=normalize_url(build),
-                logins_text=data.logins_text.strip(),
+                logins_text=data.logins_text.strip() if _is_local_copy() else "",
                 credits_left=data.credits_left,
                 refill_url=normalize_url(refill),
                 launch_cmd=launch,
@@ -570,7 +578,9 @@ def create_app(static_dir: str) -> FastAPI:
             project.github_url = normalize_url(data.github_url)
             project.preview_url = normalize_url(preview)
             project.build_url = normalize_url(build)
-            project.logins_text = data.logins_text.strip()
+            project.logins_text = (
+                data.logins_text.strip() if _is_local_copy() else project.logins_text
+            )
             project.credits_left = data.credits_left
             project.refill_url = normalize_url(refill)
             project.launch_cmd = launch

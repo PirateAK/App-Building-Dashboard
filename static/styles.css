@@ -1,9 +1,11 @@
-/* API monitor is local-only: hidden everywhere else (hosted site). */
+/* Local-only UI (API monitor, logins): hidden on the hosted site. */
 html:not(.local-monitor) [data-action="apis"],
 html:not(.local-monitor) [data-tab="apis"],
 html:not(.local-monitor) .api-pill,
 html:not(.local-monitor) #apiPane,
-html:not(.local-monitor) #refreshApisBtn { display: none !important; }
+html:not(.local-monitor) #refreshApisBtn,
+html:not(.local-monitor) .local-only,
+html:not(.local-monitor) #loginsPane { display: none !important; }
 
 /* ============================================================
    App Building Dashboard — "The Workbench"
