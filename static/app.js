@@ -912,6 +912,10 @@ function renderApiCard(c) {
     : "";
   const checked = c.last_checked_at ? `Checked ${relTime(c.last_checked_at)}` : "Not checked yet";
   const keyText = c.provider === "manual" ? "Manual" : (c.has_secret ? "Key saved" : "No key");
+  const sourceHref = safeHref((c.config || {}).source_url || "");
+  const sourceHtml = sourceHref
+    ? `<a class="api-source-link" href="${esc(sourceHref)}" target="_blank" rel="noopener" title="${esc(sourceHref)}">Open info site ↗</a>`
+    : "";
   return `<article class="api-card" data-id="${c.id}">
     <div class="api-card-head">
       <div>
@@ -928,6 +932,7 @@ function renderApiCard(c) {
     <div class="api-metrics">${metricsHtml}</div>
     ${renderApiSpark(latest)}
     ${notesHtml}
+    ${sourceHtml}
     <div class="api-actions">
       <button type="button" class="btn btn-ghost" data-api-action="refresh">Refresh</button>
       <button type="button" class="btn btn-ghost" data-api-action="edit">Edit</button>
@@ -1025,7 +1030,7 @@ function renderApiProviderFields(providerId, config = {}) {
     let value = config[f.key];
     if (value === null || value === undefined || value === "") value = f.default ?? "";
     const wide = f.wide ? " field-wide" : "";
-    const type = f.type === "number" ? "number" : "text";
+    const type = f.type === "number" ? "number" : (f.type === "url" ? "url" : "text");
     return `<label class="field${wide}">
       <span class="field-label">${esc(f.label)}${f.required ? ' <i>*</i>' : ""}</span>
       <input data-cfg-key="${esc(f.key)}" type="${type}" ${type === "number" ? 'step="any" min="0"' : ""} value="${esc(value)}" placeholder="${esc(f.placeholder || "")}">

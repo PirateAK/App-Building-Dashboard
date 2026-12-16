@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
@@ -188,7 +189,8 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         "secret_hint": "",
         "help": (
             "Use this for Gemini keys, Stripe, or any API without a usage "
-            "endpoint. Edit the connection to update the values."
+            "endpoint. Add a link to the page where you update the numbers. "
+            "Edit the connection to update the values."
         ),
         "docs_url": "",
         "fields": [
@@ -220,6 +222,15 @@ PROVIDERS: dict[str, dict[str, Any]] = {
                 "type": "number",
                 "required": False,
                 "placeholder": "e.g. 12.50",
+            },
+            {
+                "key": "source_url",
+                "label": "Info link (optional)",
+                "type": "url",
+                "required": False,
+                "placeholder": "https://dashboard.stripe.com/payments",
+                "hint": "Opens the page where you get these numbers.",
+                "wide": True,
             },
             {
                 "key": "note",
@@ -286,6 +297,29 @@ def validate_connection(
                 raise ValueError(f"{label} must be a number.")
             if not math.isfinite(value) or value < 0:
                 raise ValueError(f"{label} must be zero or more.")
+            clean[key] = value
+        elif field.get("type") == "url":
+            value = "" if raw is None else str(raw).strip()
+            if field.get("required") and not value:
+                raise ValueError(f"{label} is required.")
+            if value:
+                if len(value) > 500:
+                    raise ValueError(f"{label} is too long.")
+                if re.match(r"^[a-z][a-z0-9+.-]*:", value, re.I) and not re.match(
+                    r"^https?://", value, re.I
+                ):
+                    raise ValueError(
+                        f"{label} must start with http:// or https://."
+                    )
+                if not re.match(r"^https?://", value, re.I):
+                    value = "https://" + value
+                parsed = urlparse(value)
+                if (
+                    not parsed.netloc
+                    or any(ch.isspace() for ch in value)
+                    or "." not in (parsed.hostname or "")
+                ):
+                    raise ValueError(f"{label} must be a valid web address.")
             clean[key] = value
         else:
             value = "" if raw is None else str(raw).strip()

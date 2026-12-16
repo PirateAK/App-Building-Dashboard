@@ -1403,7 +1403,19 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
 .api-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.card.mini .api-strip { display: none; }
+.card.mini .api-strip {
+  display: flex;
+  order: 10;
+  flex: 1 1 100%;
+  gap: 5px;
+  margin-top: 1px;
+}
+
+.card.mini .api-pill {
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 9px;
+}
 
 #apiPane { min-height: 0; }
 
@@ -1554,6 +1566,27 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 }
 
 .api-notes p { margin: 0 0 2px; }
+
+.api-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--amber) 40%, var(--border));
+  border-radius: 8px;
+  color: var(--amber);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.api-source-link:hover {
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 10%, transparent);
+  color: var(--text);
+}
 
 .api-spark { margin-top: 11px; }
 
