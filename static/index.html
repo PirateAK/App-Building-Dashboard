@@ -15,7 +15,7 @@
       if (t) document.documentElement.setAttribute("data-theme", t);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="static/styles.css?v=26">
+  <link rel="stylesheet" href="static/styles.css?v=27">
 </head>
 <body>
 
@@ -173,6 +173,7 @@
       <nav class="drawer-tabs" id="drawerTabs">
         <button type="button" class="drawer-tab active" data-tab="journal">Journal · <b id="tabJournalCount">0</b></button>
         <button type="button" class="drawer-tab" data-tab="logins">Logins · <b id="tabLoginsCount">0</b></button>
+        <button type="button" class="drawer-tab" data-tab="apis">APIs · <b id="tabApisCount">0</b></button>
       </nav>
       <div class="drawer-pane" id="journalPane">
         <div class="add-note">
@@ -187,7 +188,47 @@
       <div class="drawer-pane hidden" id="loginsPane">
         <div id="loginsContent"></div>
       </div>
+      <div class="drawer-pane hidden" id="apiPane">
+        <div class="api-pane-head">
+          <button type="button" class="btn btn-primary" id="addApiBtn">+ Add API</button>
+          <button type="button" class="btn btn-ghost" id="refreshApisBtn">Refresh all</button>
+        </div>
+        <div id="apiContent"></div>
+      </div>
     </aside>
+  </div>
+
+  <!-- API connection add/edit modal -->
+  <div class="overlay hidden" id="apiOverlay">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+      <div class="dialog-head">
+        <h2 id="apiModalTitle">Add API connection</h2>
+        <button class="icon-btn" id="closeApiModal" aria-label="Close"></button>
+      </div>
+      <form id="apiForm" novalidate>
+        <input type="hidden" id="apiConnectionId">
+        <label class="field field-wide">
+          <span class="field-label">Label</span>
+          <input id="apiLabel" maxlength="120" placeholder="e.g. OpenAI - Walking Tour Guide">
+        </label>
+        <label class="field field-wide">
+          <span class="field-label">Provider <i>*</i></span>
+          <select id="apiProvider"></select>
+        </label>
+        <p class="field-hint api-provider-help field-wide" id="apiProviderHelp"></p>
+        <div class="api-fields field-wide" id="apiDynamicFields"></div>
+        <div class="field field-wide" id="apiSecretField">
+          <label class="field-label" for="apiSecret" id="apiSecretLabel">API key <i>*</i></label>
+          <input id="apiSecret" type="password" autocomplete="new-password" placeholder="">
+          <span class="field-hint" id="apiSecretHint"></span>
+          <span class="field-hint api-key-keep" id="apiSecretKeep"></span>
+        </div>
+        <div class="dialog-actions field-wide">
+          <button type="button" class="btn btn-ghost" id="cancelApi">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveApiBtn">Save &amp; check usage</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- About dialog -->
@@ -201,7 +242,7 @@
         <p class="about-lede">A personal workbench for building software with AI agents — part dashboard, part diary, part shop window.</p>
 
         <div class="about-section-title">What you're looking at</div>
-        <p>Every project on the board is one app: its one-line pitch, where it stands — Idea, Building, MVP, Testing, Launched, or Shelved — and links to the live app, the GitHub repo, and the builder where it's made. Each card keeps a build journal with dated entries, newest first, and a credits gauge for its build site. Nothing here is slideware: if a card says Launched, the preview link really works.</p>
+        <p>Every project on the board is one app: its one-line pitch, where it stands — Idea, Building, MVP, Testing, Launched, or Shelved — and links to the live app, the GitHub repo, and the builder where it's made. Each card keeps a build journal with dated entries, newest first, a credits gauge for its build site, and a monitor for the APIs it uses. Nothing here is slideware: if a card says Launched, the preview link really works.</p>
 
         <div class="about-section-title">Try my other products</div>
         <p>My finished software — photo sorters, photo tagging tools, guide-book creators and more — lives at <a href="https://muskegman.com" target="_blank" rel="noopener"><strong>MuskegMan.com</strong></a>. Come take a look; if something there is useful to you, it's done its job.</p>
@@ -222,6 +263,6 @@
 
   <div id="toast" class="mono" role="status"></div>
 
-  <script src="static/app.js?v=22"></script>
+  <script src="static/app.js?v=23"></script>
 </body>
 </html>

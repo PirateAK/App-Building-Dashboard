@@ -17,6 +17,9 @@ const state = {
   localLaunch: false, // true only on a local copy with DASHBOARD_LOCAL=1
   chipOrder: null, // custom status-chip order (array of status names) or null
   embed: { open: false, collapsed: false, linksHere: false, url: "" },
+  connections: [],
+  providers: [],
+  apiProjectId: null,
 };
 
 let currentEntries = []; // parsed login entries shown in the Logins tab
@@ -118,7 +121,12 @@ function toast(message) {
 /* ---------- data ---------- */
 
 async function refresh() {
-  state.projects = await api("/api/projects");
+  const [projects, connections] = await Promise.all([
+    api("/api/projects"),
+    api("/api/connections").catch(() => state.connections),
+  ]);
+  state.projects = projects;
+  state.connections = connections;
   renderStats();
   renderChips();
   renderGrid();
@@ -128,6 +136,7 @@ async function refresh() {
       renderNotes(p);
       renderDrawerCounts(p);
       if (state.drawerTab === "logins") renderLoginsPane();
+      else if (state.drawerTab === "apis") renderApiPane();
     } else {
       closeJournal();
     }
@@ -224,6 +233,8 @@ function renderGrid() {
       const buildHref = safeHref(p.build_url);
       const githubHref = safeHref(p.github_url);
       const isMini = state.miniCards.has(p.id);
+      const conns = connectionsFor(p.id);
+      const hasRun = state.localLaunch && (p.launch_cmd || "").trim();
       const meta =
         (p.note_count
           ? `<b>${p.note_count} entr${p.note_count === 1 ? "y" : "ies"}</b> · last ${relTime(p.last_note_at)}`
@@ -256,15 +267,17 @@ function renderGrid() {
         </div>
         <p class="pitch">${esc(p.pitch) || "<span style='color:var(--faint)'>No pitch yet.</span>"}</p>
         <div class="card-meta mono">${meta}</div>
-        <div class="card-actions">
+        ${apiStripHtml(conns)}
+        <div class="card-actions${hasRun ? " has-run" : ""}">
           ${previewHref
             ? `<a class="btn btn-preview${p.preview_newtab ? " newtab" : ""}" href="${esc(previewHref)}" target="_blank" rel="noopener">${isMini ? "Preview" : "Open preview"} ${ICONS.arrow}</a>`
             : `<span class="btn btn-preview is-disabled">No preview yet</span>`}
           ${buildHref
             ? `<a class="btn btn-builder" href="${esc(buildHref)}" target="_blank" rel="noopener">${ICONS.wrench} ${isMini ? "Builder" : `Open builder ${ICONS.arrow}`}</a>`
             : ""}
+          <button class="btn btn-ghost" data-action="apis" title="Open API monitor">APIs · ${conns.length}</button>
           <button class="btn btn-ghost" data-action="journal">Journal · ${p.note_count}</button>
-          ${state.localLaunch && (p.launch_cmd || "").trim()
+          ${hasRun
             ? `<button class="icon-btn run" data-action="run" title="Launch on this computer" aria-label="Launch on this computer">${ICONS.play}</button>`
             : ""}
           <button class="icon-btn" data-action="edit" title="Edit project" aria-label="Edit project">${ICONS.pencil}</button>
@@ -640,13 +653,16 @@ function setDrawerTab(tab) {
   );
   $("#journalPane").classList.toggle("hidden", tab !== "journal");
   $("#loginsPane").classList.toggle("hidden", tab !== "logins");
+  $("#apiPane").classList.toggle("hidden", tab !== "apis");
   if (tab === "logins") renderLoginsPane();
+  if (tab === "apis") renderApiPane();
 }
 
 function renderDrawerCounts(p) {
   const loginCount = parseLogins(p.logins_text).length;
   $("#tabJournalCount").textContent = p.note_count;
   $("#tabLoginsCount").textContent = loginCount;
+  $("#tabApisCount").textContent = connectionsFor(p.id).length;
 }
 
 async function copyText(text, label) {
@@ -734,6 +750,390 @@ function handleLoginsClick(e) {
   }
 }
 
+/* ---------- API monitor ---------- */
+
+function connectionsFor(projectId) {
+  return state.connections.filter((c) => c.project_id === projectId);
+}
+
+function providerMeta(providerId) {
+  return state.providers.find((p) => p.id === providerId) || {
+    id: providerId,
+    name: providerId,
+    short: providerId,
+    secret_label: "",
+    secret_required: false,
+    secret_hint: "",
+    help: "",
+    fields: [],
+  };
+}
+
+function fmtNumber(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return `${(n / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+  if (abs >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+  if (abs >= 1e4) return `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+  if (Number.isInteger(n)) return n.toLocaleString();
+  if (abs >= 100) return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  if (abs >= 1) return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (abs >= 0.01) return n.toLocaleString(undefined, { maximumFractionDigits: 3 });
+  return n.toLocaleString(undefined, { maximumFractionDigits: 6 });
+}
+
+function fmtMoney(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  const abs = Math.abs(n);
+  const digits = abs > 0 && abs < 0.01 ? 4 : abs > 0 && abs < 1 ? 3 : 2;
+  return "$" + n.toLocaleString(undefined, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+function fmtMetricNumber(value, unit) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (String(unit || "").toUpperCase() === "USD") return fmtMoney(n);
+  const num = fmtNumber(n);
+  return unit ? `${num} ${unit}` : num;
+}
+
+function metricValue(m) {
+  const used = fmtMetricNumber(m.used, m.unit);
+  if (m.limit !== null && m.limit !== undefined) {
+    return `${used} / ${fmtMetricNumber(m.limit, m.unit)}`;
+  }
+  return used;
+}
+
+function metricShort(m) {
+  if (m.limit !== null && m.limit !== undefined) {
+    if (String(m.unit || "").toUpperCase() === "USD") {
+      return `${fmtMoney(m.used)} / ${fmtMoney(m.limit)}`;
+    }
+    return `${fmtNumber(m.used)} / ${fmtNumber(m.limit)}`;
+  }
+  return fmtMetricNumber(m.used, m.unit);
+}
+
+function primaryMetric(latest) {
+  if (!latest || !Array.isArray(latest.metrics) || !latest.metrics.length) return null;
+  return latest.metrics.find((m) => m.key === latest.primary) || latest.metrics[0];
+}
+
+function connectionState(conn) {
+  if (!conn.last_ok) return "err";
+  const primary = primaryMetric(conn.latest);
+  if (primary && primary.limit !== null && primary.limit !== undefined && Number(primary.limit) > 0) {
+    const ratio = Number(primary.used) / Number(primary.limit);
+    if (ratio >= 1) return "err";
+    if (ratio >= 0.8) return "warn";
+  }
+  return "ok";
+}
+
+function apiScopeLabel(conn) {
+  if (!conn.latest) return conn.provider === "manual" ? "Manual" : "Not checked";
+  return conn.latest.scope === "app" ? "App scope" : "Shared account";
+}
+
+function apiStripHtml(conns) {
+  if (!conns.length) return "";
+  const shown = conns.slice(0, 3);
+  const pills = shown.map((c) => {
+    const pm = primaryMetric(c.latest);
+    const stateCls = connectionState(c);
+    let detail = c.last_error ? "check failed" : "not checked";
+    if (pm) detail = metricShort(pm);
+    const cls = stateCls === "ok" ? "" : ` ${stateCls}`;
+    return `<button type="button" class="api-pill${cls}" data-action="apis" title="Open API monitor for ${esc(c.label)}">
+      <span class="dot"></span><span>${esc(c.provider_short || c.provider_name || c.provider)} · ${esc(detail)}</span>
+    </button>`;
+  }).join("");
+  const more = conns.length > shown.length
+    ? `<span class="api-pill" title="More APIs in the monitor">+${conns.length - shown.length}</span>`
+    : "";
+  return `<div class="api-strip">${pills}${more}</div>`;
+}
+
+function renderApiMetric(m) {
+  const hasLimit = m.limit !== null && m.limit !== undefined && Number(m.limit) > 0;
+  let ratio = null;
+  if (hasLimit) ratio = Math.max(0, Number(m.used) / Number(m.limit));
+  let barCls = "";
+  if (ratio !== null) {
+    if (ratio >= 1) barCls = " high";
+    else if (ratio >= 0.8) barCls = " mid";
+  }
+  const width = ratio === null ? 0 : Math.min(100, Math.max(0, ratio * 100));
+  return `<div class="api-metric">
+    <div class="api-metric-top">
+      <span class="api-metric-label">${esc(m.label || m.key)}</span>
+      <span class="api-metric-value">${esc(metricValue(m))}</span>
+    </div>
+    ${hasLimit ? `<div class="api-bar${barCls}"><span style="width:${width.toFixed(1)}%"></span></div>` : ""}
+    ${m.detail ? `<div class="api-metric-detail">${esc(m.detail)}</div>` : ""}
+  </div>`;
+}
+
+function renderApiSpark(latest) {
+  if (!latest || !Array.isArray(latest.series) || latest.series.length < 2) return "";
+  const primary = primaryMetric(latest);
+  if (!primary) return "";
+  const points = latest.series.slice(-14);
+  const values = points.map((p) => Number((p.values || {})[primary.key] || 0));
+  const max = Math.max(...values, 0);
+  if (!(max > 0)) return "";
+  const bars = points.map((p, i) => {
+    const v = values[i];
+    const h = v > 0 ? Math.max(4, (v / max) * 100) : 2;
+    const label = `${p.label || p.date || ""}: ${fmtMetricNumber(v, primary.unit)}`;
+    return `<div class="api-spark-bar" style="height:${h.toFixed(1)}%" title="${esc(label)}"></div>`;
+  }).join("");
+  const first = points[0].label || points[0].date || "";
+  const last = points[points.length - 1].label || points[points.length - 1].date || "";
+  return `<div class="api-spark">
+    <div class="api-spark-bars">${bars}</div>
+    <div class="api-spark-labels"><span>${esc(first)}</span><span>${esc(last)}</span></div>
+  </div>`;
+}
+
+function renderApiCard(c) {
+  const latest = c.latest;
+  const metricsHtml = latest && Array.isArray(latest.metrics) && latest.metrics.length
+    ? latest.metrics.map(renderApiMetric).join("")
+    : `<div class="api-card-empty">No usage data yet. Press Refresh to check this API.</div>`;
+  const notesHtml = latest && Array.isArray(latest.notes) && latest.notes.length
+    ? `<div class="api-notes">${latest.notes.map((n) => `<p>${esc(n)}</p>`).join("")}</div>`
+    : "";
+  const checked = c.last_checked_at ? `Checked ${relTime(c.last_checked_at)}` : "Not checked yet";
+  const keyText = c.provider === "manual" ? "Manual" : (c.has_secret ? "Key saved" : "No key");
+  return `<article class="api-card" data-id="${c.id}">
+    <div class="api-card-head">
+      <div>
+        <h4 class="api-card-title">${esc(c.label)}</h4>
+        <div class="api-badges">
+          <span class="api-badge">${esc(c.provider_name || c.provider)}</span>
+          <span class="api-badge scope">${esc(apiScopeLabel(c))}</span>
+          <span class="api-badge ${c.last_ok ? "state-ok" : "state-err"}">${c.last_ok ? "OK" : "Error"}</span>
+        </div>
+      </div>
+    </div>
+    <div class="api-status"><span>${esc(checked)}</span><span>${esc(keyText)}</span></div>
+    ${c.last_error ? `<div class="api-error">${esc(c.last_error)}</div>` : ""}
+    <div class="api-metrics">${metricsHtml}</div>
+    ${renderApiSpark(latest)}
+    ${notesHtml}
+    <div class="api-actions">
+      <button type="button" class="btn btn-ghost" data-api-action="refresh">Refresh</button>
+      <button type="button" class="btn btn-ghost" data-api-action="edit">Edit</button>
+      <button type="button" class="btn btn-danger-ghost" data-api-action="delete">Delete</button>
+    </div>
+  </article>`;
+}
+
+function renderApiPane() {
+  const wrap = $("#apiContent");
+  const p = state.projects.find((x) => x.id === state.journalId);
+  if (!p) { wrap.innerHTML = ""; return; }
+  const conns = connectionsFor(p.id);
+  if (!conns.length) {
+    wrap.innerHTML = `<div class="api-empty">No APIs monitored for this app yet.<br>Press “Add API” to connect one.</div>`;
+    return;
+  }
+  wrap.innerHTML = conns.map(renderApiCard).join("");
+}
+
+function openApis(id) {
+  openJournal(id);
+  setDrawerTab("apis");
+}
+
+async function refreshApiConnection(id) {
+  const card = $(`.api-card[data-id="${id}"]`);
+  if (card) $$("button", card).forEach((b) => { b.disabled = true; });
+  try {
+    const c = await api(`/api/connections/${id}/refresh`, { method: "POST" });
+    await refresh();
+    toast(c.last_ok ? "Usage updated" : "Check failed. See the connection card.");
+  } catch (err) {
+    toast(err.message);
+    if (card) $$("button", card).forEach((b) => { b.disabled = false; });
+  }
+}
+
+async function refreshProjectConnections(projectId) {
+  const btn = $("#refreshApisBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "Checking..."; }
+  try {
+    const list = await api(`/api/projects/${projectId}/connections/refresh`, { method: "POST" });
+    await refresh();
+    const ok = list.filter((c) => c.last_ok).length;
+    toast(`Checked ${list.length} connection${list.length === 1 ? "" : "s"} · ${ok} OK`);
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Refresh all"; }
+  }
+}
+
+async function deleteApiConnection(id) {
+  const c = state.connections.find((x) => x.id === id);
+  if (!c) return;
+  if (!confirm(`Delete the API monitor "${c.label}"?`)) return;
+  try {
+    await api(`/api/connections/${id}`, { method: "DELETE" });
+    toast("API connection deleted");
+    await refresh();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function refreshStaleConnections() {
+  const stale = state.connections.some((c) => c.enabled && c.provider !== "manual" &&
+    (!c.last_checked_at || Date.now() - new Date(c.last_checked_at).getTime() > 15 * 60 * 1000));
+  if (!stale) return;
+  try {
+    await api("/api/connections/refresh-stale", { method: "POST" });
+    await refresh();
+  } catch { /* keep the cached data */ }
+}
+
+function populateProviderSelect() {
+  const sel = $("#apiProvider");
+  if (!sel) return;
+  sel.innerHTML = state.providers.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+}
+
+function currentEditingApi() {
+  const raw = $("#apiConnectionId").value;
+  if (!raw) return null;
+  return state.connections.find((c) => c.id === Number(raw)) || null;
+}
+
+function renderApiProviderFields(providerId, config = {}) {
+  const meta = providerMeta(providerId);
+  const wrap = $("#apiDynamicFields");
+  $("#apiProviderHelp").textContent = meta.help || "";
+  const fields = meta.fields || [];
+  wrap.innerHTML = fields.map((f) => {
+    let value = config[f.key];
+    if (value === null || value === undefined || value === "") value = f.default ?? "";
+    const wide = f.wide ? " field-wide" : "";
+    const type = f.type === "number" ? "number" : "text";
+    return `<label class="field${wide}">
+      <span class="field-label">${esc(f.label)}${f.required ? ' <i>*</i>' : ""}</span>
+      <input data-cfg-key="${esc(f.key)}" type="${type}" ${type === "number" ? 'step="any" min="0"' : ""} value="${esc(value)}" placeholder="${esc(f.placeholder || "")}">
+      ${f.hint ? `<span class="field-hint">${esc(f.hint)}</span>` : ""}
+    </label>`;
+  }).join("");
+
+  const secretField = $("#apiSecretField");
+  if (meta.secret_label) {
+    secretField.classList.remove("hidden");
+    $("#apiSecretLabel").innerHTML = `${esc(meta.secret_label)}${meta.secret_required ? ' <i>*</i>' : ""}`;
+    $("#apiSecretHint").textContent = meta.secret_hint || "";
+    $("#apiSecret").placeholder = meta.secret_label;
+  } else {
+    secretField.classList.add("hidden");
+    $("#apiSecretHint").textContent = "";
+  }
+  const editing = currentEditingApi();
+  const keep = editing && editing.provider === providerId && editing.has_secret && !!meta.secret_label;
+  $("#apiSecretKeep").textContent = keep ? "Leave this blank to keep the saved key." : "";
+  $("#apiSecret").required = !!(meta.secret_required && !keep);
+}
+
+function openApiModal(id = null, projectId = null) {
+  const c = id ? state.connections.find((x) => x.id === id) : null;
+  const pid = c ? c.project_id : (projectId ?? state.journalId);
+  if (!pid) { toast("Open a project first"); return; }
+  state.apiProjectId = pid;
+  populateProviderSelect();
+  $("#apiConnectionId").value = c ? c.id : "";
+  $("#apiModalTitle").textContent = c ? "Edit API connection" : "Add API connection";
+  $("#apiLabel").value = c ? c.label : "";
+  const defaultProvider = c ? c.provider : (state.providers[0] ? state.providers[0].id : "openai");
+  $("#apiProvider").value = defaultProvider;
+  $("#apiSecret").value = "";
+  renderApiProviderFields(defaultProvider, c ? (c.config || {}) : {});
+  $("#apiOverlay").classList.remove("hidden");
+  setTimeout(() => {
+    const target = c ? $("#apiLabel") : $("#apiProvider");
+    if (target) target.focus();
+  }, 60);
+}
+
+function closeApiModal() {
+  $("#apiOverlay").classList.add("hidden");
+  $("#apiConnectionId").value = "";
+  $("#apiSecret").value = "";
+}
+
+async function saveApiConnection(e) {
+  e.preventDefault();
+  const id = $("#apiConnectionId").value;
+  const provider = $("#apiProvider").value;
+  const meta = providerMeta(provider);
+  const config = {};
+  $$("#apiDynamicFields [data-cfg-key]").forEach((el) => {
+    config[el.dataset.cfgKey] = el.value.trim();
+  });
+  const secretRaw = $("#apiSecret").value.trim();
+  if (!id && meta.secret_required && !secretRaw) {
+    toast(`${meta.secret_label || "API key"} is required`);
+    return;
+  }
+  const payload = {
+    provider,
+    label: $("#apiLabel").value.trim(),
+    config,
+    secret: secretRaw || null,
+  };
+  const btn = $("#saveApiBtn");
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Saving & checking...";
+  try {
+    let saved;
+    if (id) {
+      saved = await api(`/api/connections/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+    } else {
+      saved = await api(`/api/projects/${state.apiProjectId}/connections`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    }
+    closeApiModal();
+    await refresh();
+    if (state.journalId !== saved.project_id) openJournal(saved.project_id);
+    setDrawerTab("apis");
+    toast(saved.last_ok ? "API connection saved" : "Saved, but the usage check failed");
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+}
+
+function handleApiContentClick(e) {
+  const btn = e.target.closest("[data-api-action]");
+  if (!btn) return;
+  const card = btn.closest(".api-card");
+  if (!card) return;
+  const id = Number(card.dataset.id);
+  const action = btn.dataset.apiAction;
+  if (action === "refresh") refreshApiConnection(id);
+  else if (action === "edit") openApiModal(id);
+  else if (action === "delete") deleteApiConnection(id);
+}
+
 /* ---------- events ---------- */
 
 function bindEvents() {
@@ -744,6 +1144,18 @@ function bindEvents() {
   $("#projectForm").addEventListener("submit", saveProject);
   $("#projectOverlay").addEventListener("mousedown", (e) => {
     if (e.target === e.currentTarget) closeProjectModal();
+  });
+
+  $("#closeApiModal").innerHTML = ICONS.close;
+  $("#closeApiModal").addEventListener("click", closeApiModal);
+  $("#cancelApi").addEventListener("click", closeApiModal);
+  $("#apiForm").addEventListener("submit", saveApiConnection);
+  $("#apiOverlay").addEventListener("mousedown", (e) => {
+    if (e.target === e.currentTarget) closeApiModal();
+  });
+  $("#apiProvider").addEventListener("change", (e) => {
+    $("#apiSecret").value = "";
+    renderApiProviderFields(e.target.value, {});
   });
 
   $("#statusChips").addEventListener("click", (e) => {
@@ -841,6 +1253,7 @@ function bindEvents() {
     const id = Number(btn.closest(".card").dataset.id);
     const action = btn.dataset.action;
     if (action === "journal") openJournal(id);
+    if (action === "apis") openApis(id);
     if (action === "edit") openProjectModal(id);
     if (action === "delete") deleteProject(id);
     if (action === "toggle-mini") toggleMini(id);
@@ -874,6 +1287,12 @@ function bindEvents() {
     if (tab) setDrawerTab(tab.dataset.tab);
   });
   $("#loginsContent").addEventListener("click", handleLoginsClick);
+  $("#addApiBtn").addEventListener("click", () => openApiModal());
+  $("#refreshApisBtn").addEventListener("click", () => {
+    if (state.journalId === null) return;
+    refreshProjectConnections(state.journalId);
+  });
+  $("#apiContent").addEventListener("click", handleApiContentClick);
 
   $("#miniAllBtn").addEventListener("click", toggleMiniAll);
 
@@ -910,7 +1329,8 @@ function bindEvents() {
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (!$("#journalOverlay").classList.contains("hidden")) closeJournal();
+    if (!$("#apiOverlay").classList.contains("hidden")) closeApiModal();
+    else if (!$("#journalOverlay").classList.contains("hidden")) closeJournal();
     else if (!$("#projectOverlay").classList.contains("hidden")) closeProjectModal();
     else if (!$("#aboutOverlay").classList.contains("hidden")) $("#aboutOverlay").classList.add("hidden");
   });
@@ -945,7 +1365,7 @@ function initTheme() {
 
 /* ---------- init ---------- */
 
-function init() {
+async function init() {
   try {
     state.miniCards = new Set(JSON.parse(localStorage.getItem("abd_mini_cards") || "[]"));
   } catch { state.miniCards = new Set(); }
@@ -996,11 +1416,16 @@ function init() {
       if (state.localLaunch) renderGrid(); // show Run buttons
     })
     .catch(() => {});
-  refresh().catch((err) => {
+  state.providers = await api("/api/providers").catch(() => []);
+  populateProviderSelect();
+  try {
+    await refresh();
+    refreshStaleConnections();
+  } catch (err) {
     toast("Could not load projects — is the server running?");
     console.error(err);
-  });
+  }
 }
 
 init();
-window.__ABD_BUILD = "app-v20-7ffb139";
+window.__ABD_BUILD = "app-v21-api-monitor";

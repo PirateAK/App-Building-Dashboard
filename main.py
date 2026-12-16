@@ -1,6 +1,7 @@
 """App Building Dashboard — FastAPI backend with persistent Neon Postgres storage."""
 
 import logging
+import json
 import os
 import re
 import socket
@@ -8,10 +9,12 @@ import subprocess
 import sys
 import ipaddress
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
+
+import api_monitor
 
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
@@ -122,6 +125,10 @@ class Project(Base):
         cascade="all, delete-orphan",
         order_by="Note.created_at.desc(), Note.id.desc()",
     )
+    api_connections: Mapped[list["ApiConnection"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
 
 
 class Note(Base):
@@ -140,6 +147,49 @@ class Note(Base):
     )
 
     project: Mapped[Project] = relationship(back_populates="notes")
+
+
+class ApiConnection(Base):
+    __tablename__ = "api_connections"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE")
+    )
+    provider: Mapped[str] = mapped_column(String(40))
+    label: Mapped[str] = mapped_column(String(120), default="")
+    config_json: Mapped[str] = mapped_column(Text, default="{}")
+    secret_encrypted: Mapped[str] = mapped_column(Text, default="")
+    enabled: Mapped[int] = mapped_column(default=1)
+    last_checked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_ok: Mapped[int] = mapped_column(default=0)
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    project: Mapped["Project"] = relationship(back_populates="api_connections")
+    snapshots: Mapped[list["ApiUsageSnapshot"]] = relationship(
+        back_populates="connection",
+        cascade="all, delete-orphan",
+    )
+
+
+class ApiUsageSnapshot(Base):
+    __tablename__ = "api_usage_snapshots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    connection_id: Mapped[int] = mapped_column(
+        ForeignKey("api_connections.id", ondelete="CASCADE")
+    )
+    captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    data_json: Mapped[str] = mapped_column(Text, default="{}")
+
+    connection: Mapped[ApiConnection] = relationship(back_populates="snapshots")
 
 
 # --- Pydantic schemas -------------------------------------------------------
@@ -161,6 +211,14 @@ class ProjectIn(BaseModel):
 
 class NoteIn(BaseModel):
     body: str = Field(min_length=1)
+
+
+class ApiConnectionIn(BaseModel):
+    provider: str
+    label: str = ""
+    config: dict = Field(default_factory=dict)
+    secret: Optional[str] = None
+    enabled: bool = True
 
 
 # --- Helpers ----------------------------------------------------------------
@@ -246,6 +304,95 @@ def validate_status(status: str) -> str:
             detail=f"Status must be one of: {', '.join(STATUSES)}",
         )
     return status
+
+
+def latest_snapshot(connection: ApiConnection) -> Optional[ApiUsageSnapshot]:
+    if not connection.snapshots:
+        return None
+    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    return max(
+        connection.snapshots,
+        key=lambda snap: (as_utc(snap.captured_at) or epoch, snap.id),
+    )
+
+
+def connection_dict(connection: ApiConnection) -> dict:
+    try:
+        config = json.loads(connection.config_json or "{}")
+    except Exception:
+        config = {}
+    snapshot = latest_snapshot(connection)
+    latest = None
+    if snapshot:
+        try:
+            latest = json.loads(snapshot.data_json or "{}")
+        except Exception:
+            latest = None
+    info = api_monitor.provider_info(connection.provider)
+    return {
+        "id": connection.id,
+        "project_id": connection.project_id,
+        "provider": connection.provider,
+        "provider_name": info.get("name", connection.provider),
+        "provider_short": info.get("short", connection.provider),
+        "label": connection.label or info.get("name", connection.provider),
+        "config": config,
+        "has_secret": bool(connection.secret_encrypted),
+        "enabled": bool(connection.enabled),
+        "last_checked_at": iso(connection.last_checked_at),
+        "last_ok": bool(connection.last_ok),
+        "last_error": connection.last_error or "",
+        "latest": latest,
+        "latest_at": iso(snapshot.captured_at) if snapshot else None,
+    }
+
+
+def refresh_connection(connection: ApiConnection, session) -> bool:
+    now = datetime.now(timezone.utc)
+    try:
+        try:
+            config = json.loads(connection.config_json or "{}")
+        except Exception:
+            config = {}
+        secret = (
+            api_monitor.decrypt_secret(connection.secret_encrypted)
+            if connection.secret_encrypted
+            else ""
+        )
+        payload = api_monitor.fetch_usage(connection.provider, config, secret)
+    except api_monitor.ProviderError as exc:
+        connection.last_checked_at = now
+        connection.last_ok = 0
+        connection.last_error = str(exc)[:600]
+        session.commit()
+        return False
+    except Exception:
+        logger.exception(
+            "API usage check failed for connection %s", connection.id
+        )
+        connection.last_checked_at = now
+        connection.last_ok = 0
+        connection.last_error = "Unexpected error while checking usage."
+        session.commit()
+        return False
+
+    snapshot = ApiUsageSnapshot(
+        connection_id=connection.id, data_json=json.dumps(payload)
+    )
+    session.add(snapshot)
+    connection.last_checked_at = now
+    connection.last_ok = 1
+    connection.last_error = ""
+    session.flush()
+    snapshots = session.scalars(
+        select(ApiUsageSnapshot)
+        .where(ApiUsageSnapshot.connection_id == connection.id)
+        .order_by(ApiUsageSnapshot.id.desc())
+    ).all()
+    for old in snapshots[30:]:
+        session.delete(old)
+    session.commit()
+    return True
 
 
 # --- App factory ------------------------------------------------------------
@@ -472,6 +619,151 @@ def create_app(static_dir: str) -> FastAPI:
                 raise HTTPException(404, "Note not found")
             session.delete(note)
             session.commit()
+
+    # --- API usage monitor ---------------------------------------------------
+
+    @app.get("/api/providers")
+    def list_providers():
+        return api_monitor.provider_metadata()
+
+    @app.get("/api/connections")
+    def list_connections():
+        with Session() as session:
+            connections = session.scalars(
+                select(ApiConnection).order_by(
+                    ApiConnection.project_id, ApiConnection.id
+                )
+            ).all()
+            return [connection_dict(c) for c in connections]
+
+    @app.post("/api/projects/{project_id}/connections", status_code=201)
+    def create_connection(project_id: int, data: ApiConnectionIn):
+        with Session() as session:
+            project = session.get(Project, project_id)
+            if not project:
+                raise HTTPException(404, "Project not found")
+            try:
+                config, secret = api_monitor.validate_connection(
+                    data.provider, data.config or {}, data.secret
+                )
+            except ValueError as exc:
+                raise HTTPException(400, str(exc))
+            info = api_monitor.provider_info(data.provider)
+            label = (data.label or "").strip()[:120] or info.get(
+                "name", data.provider
+            )
+            try:
+                encrypted = (
+                    api_monitor.encrypt_secret(secret) if secret else ""
+                )
+            except RuntimeError as exc:
+                raise HTTPException(500, str(exc))
+            connection = ApiConnection(
+                project_id=project_id,
+                provider=data.provider,
+                label=label,
+                config_json=json.dumps(config),
+                secret_encrypted=encrypted,
+                enabled=1 if data.enabled else 0,
+            )
+            session.add(connection)
+            session.commit()
+            session.refresh(connection)
+            refresh_connection(connection, session)
+            return connection_dict(connection)
+
+    @app.put("/api/connections/{connection_id}")
+    def update_connection(connection_id: int, data: ApiConnectionIn):
+        with Session() as session:
+            connection = session.get(ApiConnection, connection_id)
+            if not connection:
+                raise HTTPException(404, "API connection not found")
+            same_provider = data.provider == connection.provider
+            existing_secret_ok = (
+                bool(connection.secret_encrypted) and same_provider
+            )
+            try:
+                config, secret = api_monitor.validate_connection(
+                    data.provider,
+                    data.config or {},
+                    data.secret,
+                    existing_secret_ok=existing_secret_ok,
+                )
+            except ValueError as exc:
+                raise HTTPException(400, str(exc))
+            info = api_monitor.provider_info(data.provider)
+            connection.provider = data.provider
+            connection.label = (data.label or "").strip()[:120] or info.get(
+                "name", data.provider
+            )
+            connection.config_json = json.dumps(config)
+            connection.enabled = 1 if data.enabled else 0
+            if secret:
+                try:
+                    connection.secret_encrypted = api_monitor.encrypt_secret(
+                        secret
+                    )
+                except RuntimeError as exc:
+                    raise HTTPException(500, str(exc))
+            elif not same_provider or not info.get("secret_required"):
+                connection.secret_encrypted = ""
+            session.commit()
+            session.refresh(connection)
+            refresh_connection(connection, session)
+            return connection_dict(connection)
+
+    @app.delete("/api/connections/{connection_id}", status_code=204)
+    def delete_connection(connection_id: int):
+        with Session() as session:
+            connection = session.get(ApiConnection, connection_id)
+            if not connection:
+                raise HTTPException(404, "API connection not found")
+            session.delete(connection)
+            session.commit()
+
+    @app.post("/api/connections/{connection_id}/refresh")
+    def refresh_one_connection(connection_id: int):
+        with Session() as session:
+            connection = session.get(ApiConnection, connection_id)
+            if not connection:
+                raise HTTPException(404, "API connection not found")
+            refresh_connection(connection, session)
+            return connection_dict(connection)
+
+    @app.post("/api/projects/{project_id}/connections/refresh")
+    def refresh_project_connections(project_id: int):
+        with Session() as session:
+            project = session.get(Project, project_id)
+            if not project:
+                raise HTTPException(404, "Project not found")
+            connections = session.scalars(
+                select(ApiConnection)
+                .where(ApiConnection.project_id == project_id)
+                .order_by(ApiConnection.id)
+            ).all()
+            for connection in connections:
+                refresh_connection(connection, session)
+            return [connection_dict(c) for c in connections]
+
+    @app.post("/api/connections/refresh-stale")
+    def refresh_stale_connections():
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
+        with Session() as session:
+            connections = session.scalars(
+                select(ApiConnection).where(ApiConnection.enabled == 1)
+            ).all()
+            for connection in connections:
+                if connection.provider == "manual":
+                    continue
+                checked = as_utc(connection.last_checked_at)
+                if checked is None or checked < cutoff:
+                    refresh_connection(connection, session)
+            all_connections = session.scalars(
+                select(ApiConnection).order_by(
+                    ApiConnection.project_id, ApiConnection.id
+                )
+            ).all()
+            return [connection_dict(c) for c in all_connections]
 
     # --- Local launcher (only active on a local copy of the dashboard) --------
     # Always enabled for the packaged desktop exe; flag-gated for web copies.

@@ -406,6 +406,8 @@ button { font: inherit; color: inherit; }
 
 .btn:active { transform: scale(0.97); }
 
+.btn:disabled { opacity: 0.55; cursor: wait; }
+
 .btn-primary {
   background: linear-gradient(135deg, var(--amber) 0%, var(--accent-2) 100%);
   color: var(--on-amber);
@@ -845,9 +847,17 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 .card-actions {
   margin-top: auto;
   display: grid;
-  grid-template-columns: 1fr 38px 38px;
+  grid-template-columns: 1fr 1fr 38px 38px;
   gap: 8px;
 }
+
+.card-actions .btn-ghost { padding: 10px 8px; font-size: 11px; }
+
+.card-actions.has-run { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) repeat(3, 32px); gap: 6px; }
+
+.card-actions.has-run .icon-btn { width: 32px; }
+
+.card-actions.has-run .btn-ghost { padding: 10px 4px; font-size: 10px; }
 
 .card-actions .btn-preview { grid-column: 1 / -1; }
 
@@ -1340,6 +1350,305 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   color: var(--faint);
 }
 
+/* ---------- API monitor ---------- */
+
+.api-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.api-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.api-pill:hover { border-color: var(--amber); color: var(--text); }
+
+.api-pill .dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--launched);
+}
+
+.api-pill.warn .dot { background: var(--building); }
+
+.api-pill.err .dot { background: var(--danger); }
+
+.api-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.card.mini .api-strip { display: none; }
+
+#apiPane { min-height: 0; }
+
+.api-pane-head {
+  display: flex;
+  gap: 8px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-2);
+}
+
+.api-pane-head .btn { flex: 1; min-height: 38px; padding: 8px 12px; font-size: 11px; }
+
+#apiContent {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 22px 30px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+
+#apiContent::-webkit-scrollbar { width: 8px; }
+#apiContent::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 8px; }
+
+.api-card {
+  margin: 14px 0;
+  padding: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  animation: fade-in 0.2s ease;
+}
+
+.api-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.api-card-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.api-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+
+.api-badge {
+  padding: 2px 7px;
+  border: 1px solid var(--border-2);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.api-badge.scope { color: var(--mvp); border-color: color-mix(in srgb, var(--mvp) 40%, var(--border)); }
+
+.api-badge.state-ok { color: var(--launched); border-color: color-mix(in srgb, var(--launched) 40%, var(--border)); }
+
+.api-badge.state-err { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+
+.api-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+
+.api-error {
+  margin-top: 9px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+  border-radius: 9px;
+  color: var(--danger);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.api-metrics { display: grid; gap: 10px; margin-top: 12px; }
+
+.api-metric-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.api-metric-label { color: var(--muted); }
+
+.api-metric-value {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.api-bar {
+  height: 7px;
+  margin-top: 5px;
+  overflow: hidden;
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.api-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber), var(--accent-2));
+  border-radius: 999px;
+}
+
+.api-bar.mid > span { background: linear-gradient(90deg, var(--building), var(--amber)); }
+
+.api-bar.high > span { background: var(--danger); }
+
+.api-metric-detail {
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--faint);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.api-notes {
+  margin-top: 10px;
+  color: var(--faint);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.api-notes p { margin: 0 0 2px; }
+
+.api-spark { margin-top: 11px; }
+
+.api-spark-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 40px;
+  padding: 3px 0 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.api-spark-bar {
+  flex: 1 1 0;
+  min-height: 2px;
+  background: color-mix(in srgb, var(--amber) 62%, transparent);
+  border-radius: 3px 3px 0 0;
+}
+
+.api-spark-bar:hover { background: var(--amber); }
+
+.api-spark-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--faint);
+}
+
+.api-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.api-actions .btn {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 10px;
+}
+
+.btn.btn-danger-ghost {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+  color: var(--danger);
+}
+
+.btn.btn-danger-ghost:hover {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.api-card-empty {
+  margin-top: 10px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+}
+
+.api-empty {
+  padding: 40px 10px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  line-height: 1.8;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+#apiForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+
+#apiForm .field { margin-bottom: 0; }
+
+.api-provider-help {
+  margin: -4px 0 2px;
+  line-height: 1.55;
+}
+
+.api-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+
+.api-fields:empty { display: none; }
+
+.api-fields .field { margin-bottom: 0; }
+
+.api-fields .field-wide { grid-column: 1 / -1; }
+
+.api-key-keep:empty { display: none; }
+
+.api-key-keep { color: var(--amber); }
+
 /* ---------- Toast ---------- */
 
 #toast {
@@ -1389,7 +1698,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
 
   .grid { grid-template-columns: 1fr; }
 
-  .card-actions { grid-template-columns: 1fr 38px 38px; }
+  .card-actions { grid-template-columns: 1fr 1fr 38px 38px; }
+
+  .card-actions.has-run { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) repeat(3, 32px); gap: 6px; }
 
   #projectForm { grid-template-columns: 1fr; }
 
@@ -1400,6 +1711,14 @@ main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 80px; }
   .drawer-tabs { padding: 8px 16px 0; }
 
   #loginsPane { padding: 16px 16px 30px; }
+
+  .api-pane-head { padding: 12px 16px; }
+
+  #apiContent { padding: 4px 16px 30px; }
+
+  #apiForm { grid-template-columns: 1fr; }
+
+  .api-fields { grid-template-columns: 1fr; }
 
   .add-note { padding: 16px; }
 
